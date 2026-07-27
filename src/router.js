@@ -1,11 +1,15 @@
+/* ============================================================
+   ROUTER
+   ------------------------------------------------------------
+   Main request dispatcher plus the JSON API handlers it calls
+   into (list/search/id2path). Called from index.js.
+   ============================================================ */
 import { authConfig, uiConfig, blocked_region, blocked_asn } from './config.js';
 import { homepage, html, not_found, asn_blocked, directlink } from './templates.js';
 import { googleDrive, gds } from './google-drive.js';
-import { loginHandleRequest, rewrite } from './utils.js';
+import { rewrite } from './utils.js';
 
 export async function handleRequest(request, event) {
-    var loginCheck = await loginHandleRequest(event)
-    if (authConfig['enable_auth0_com'] && loginCheck != null) { return loginCheck }
     const region = (request.headers.get('cf-ipcountry') || '').toUpperCase();
     const asn_servers = request.cf?.asn;
     const referer = request.headers.get("Referer");
@@ -46,11 +50,7 @@ export async function handleRequest(request, event) {
             },
         })
     }
-    if (path.toLowerCase() == '/arc-sw.js') {
-        return fetch("https://arc.io/arc-sw.js")
-    } else if (path.toLowerCase() == '/admin') {
-        return Response.redirect("https://www.npmjs.com/package/@googledrive/index", 301)
-    } else if (blocked_region.includes(region)) {
+    if (blocked_region.includes(region)) {
         return new Response(asn_blocked, {
             status: 403,
             headers: {

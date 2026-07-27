@@ -1,3 +1,9 @@
+/* ============================================================
+   TEMPLATES
+   ------------------------------------------------------------
+   All page HTML as template strings — no separate .html files.
+   These are plain string interpolations of config.js values.
+   ============================================================ */
 import { authConfig, uiConfig } from './config.js';
 
 export function html(current_drive_order = 0, model = {}) {
@@ -7,7 +13,6 @@ export function html(current_drive_order = 0, model = {}) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1.0, user-scalable=no"/>
   <title>${authConfig.siteName}</title>
-  <script async src="https://arc.io/widget.min.js#${uiConfig.arc_code}"></script>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="${uiConfig.favicon}">
   <script>
@@ -69,7 +74,6 @@ export const homepage = `<!DOCTYPE html>
                         <li class="nav-item">
                            <a class="nav-link" href="${uiConfig.contact_link}" target="_blank">${uiConfig.nav_link_4}</a>
                         </li>
-                        ${uiConfig.show_logout_button ? '<li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>' : ''}
                      </ul>
                      <form class="d-flex" method="get" action="/0:search">
                         <input class="form-control me-2" name="q" type="search" placeholder="Search" aria-label="Search" value="" required="">
