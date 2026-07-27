@@ -1,11 +1,3 @@
-/* ============================================================
-   GOOGLE DRIVE CLIENT
-   ------------------------------------------------------------
-   Handles Drive OAuth, listing, searching, and downloading.
-   `gds` is the module-level cache of one instance per configured
-   root — populated once per Worker isolate by router.js on the
-   first request, matching the original file's behavior.
-   ============================================================ */
 import { authConfig, uiConfig } from './config.js';
 import { not_found, unauthorized } from './templates.js';
 import { DriveFixedTerms, JSONWebToken, SearchFunction } from './utils.js';

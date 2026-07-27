@@ -1,15 +1,3 @@
-/* ============================================================
-   UTILS
-   ------------------------------------------------------------
-   Small standalone helpers: search-string cleanup, Drive
-   constants, JWT signing (for service-account auth), cookie
-   parsing, and the optional Auth0 whole-site login flow
-   (only active when authConfig.enable_auth0_com = true).
-
-   Note: getAssetFromKV(), hydrateState(), and a second unused
-   `config` object from the original file were dead code
-   (declared, never called anywhere) and have been dropped.
-   ============================================================ */
 import { authConfig, auth0 } from './config.js';
 
 export const SearchFunction = {

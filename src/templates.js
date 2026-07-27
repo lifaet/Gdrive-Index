@@ -1,9 +1,3 @@
-/* ============================================================
-   TEMPLATES
-   ------------------------------------------------------------
-   All page HTML as template strings — no separate .html files.
-   These are plain string interpolations of config.js values.
-   ============================================================ */
 import { authConfig, uiConfig } from './config.js';
 
 export function html(current_drive_order = 0, model = {}) {

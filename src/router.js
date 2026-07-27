@@ -1,9 +1,3 @@
-/* ============================================================
-   ROUTER
-   ------------------------------------------------------------
-   Main request dispatcher plus the JSON API handlers it calls
-   into (list/search/id2path). Called from index.js.
-   ============================================================ */
 import { authConfig, uiConfig, blocked_region, blocked_asn } from './config.js';
 import { homepage, html, not_found, asn_blocked, directlink } from './templates.js';
 import { googleDrive, gds } from './google-drive.js';
