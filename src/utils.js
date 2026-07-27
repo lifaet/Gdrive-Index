@@ -370,10 +370,6 @@ export async function loginHandleRequest(event) {
 }
 //end auth0.com function
 
-addEventListener('fetch', event => {
-    event.respondWith(handleRequest(event.request, event));
-});
-
 // ------------------------------------------------------------------
 // Inherited from the upstream template: rewrite() is minified/
 // obfuscated third-party code (control-flow flattened, shuffled
