@@ -368,10 +368,11 @@ export async function handleRequest(request, event) {
   let gd;
 
   function redirectToIndexPage() {
+    const first_prefix = (gds[0] && gds[0].url_path_prefix) ? gds[0].url_path_prefix : '/0:';
     return new Response('', {
       status: 302,
       headers: {
-        'Location': `${url.origin}/0:/`
+        'Location': `${url.origin}${first_prefix}/`
       }
     });
   }
@@ -579,11 +580,16 @@ export async function handleRequest(request, event) {
   }
 
 
-  const command_reg = /^\/(?<num>\d+):(?<command>[a-zA-Z0-9]+)(\/.*)?$/g;
+  const command_reg = /^\/(?<slug>[A-Za-z0-9_-]+):(?<command>[a-zA-Z0-9]+)(\/.*)?$/g;
   const match = command_reg.exec(path);
   if (match) {
-    const num = match.groups.num;
-    const order = Number(num);
+    const slug = match.groups.slug;
+    let order;
+    if (/^\d+$/.test(slug)) {
+      order = Number(slug);
+    } else {
+      order = gds.findIndex(g => (g.url_path_prefix || `/${g.order}:`) === `/${slug}:`);
+    }
     if (order >= 0 && order < gds.length) {
       gd = gds[order];
     } else {
@@ -675,13 +681,20 @@ export async function handleRequest(request, event) {
 
 
 
-  const common_reg = /^\/\d+:\/.*$/g;
+  const common_reg = /^\/[A-Za-z0-9_-]+:\/.*$/g;
   try {
     if (!path.match(common_reg)) {
       return redirectToIndexPage();
     }
     const split = path.split("/");
-    const order = Number(split[1].slice(0, -1));
+    const prefix = split[1];
+    const slug = prefix.slice(0, -1);
+    let order;
+    if (/^\d+$/.test(slug)) {
+      order = Number(slug);
+    } else {
+      order = gds.findIndex(g => (g.url_path_prefix || `/${g.order}:`) === `/${slug}:`);
+    }
     if (order >= 0 && order < gds.length) {
       gd = gds[order];
     } else {
