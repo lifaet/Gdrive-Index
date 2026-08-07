@@ -74,6 +74,13 @@ export async function handleRequest(request, event) {
   // /findpath is handled after gds init below
   if (authConfig.enable_login) {
     const login_database = authConfig.login_database.toLowerCase();
+    // Serve the login page directly for GET /login to avoid redirect loops
+    if (request.method === 'GET' && path === '/login') {
+      return new Response(login(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' }
+      });
+    }
     //console.log("Login Enabled")
     if (path == '/download.aspx' && !authConfig.disable_anonymous_download) {
       console.log("Anonymous Download");
@@ -680,8 +687,6 @@ export async function handleRequest(request, event) {
     } else {
       return redirectToIndexPage();
     }
-    const rootAuthResponse = gd.basicAuthResponse(request);
-    if (rootAuthResponse) return rootAuthResponse;
   } catch (e) {
     return redirectToIndexPage();
   }
@@ -712,7 +717,7 @@ export async function handleRequest(request, event) {
     console.log(file);
     const range = request.headers.get('Range');
     const inline = 'true' === url.searchParams.get('inline');
-    if (gd.root.protect_file_link && authConfig.enable_login) return login(gd.order);
+    if (gd.root.protect_file_link && authConfig.enable_login) return login();
     if (!file || !file.id) {
       return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
     }

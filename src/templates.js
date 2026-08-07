@@ -338,14 +338,8 @@ export const directlink = `
   </html>
   `;
 
-export function login(rootIndex) {
-  let htmlOut = login_html;
-  if (typeof rootIndex !== 'undefined' && rootIndex !== null) {
-    const marker = '<form id="login-form" autocomplete="on">';
-    const hidden = `<form id="login-form" autocomplete="on"><input type="hidden" name="root" value="${rootIndex}">`;
-    htmlOut = login_html.replace(marker, hidden);
-  }
-  return new Response(htmlOut, {
+export function login() {
+  return new Response(login_html, {
     status: 401,
     headers: {
       'Content-Type': 'text/html; charset=utf-8'
