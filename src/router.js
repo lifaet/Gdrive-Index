@@ -368,7 +368,7 @@ export async function handleRequest(request, event) {
   let gd;
 
   function redirectToIndexPage() {
-    const first_prefix = (gds[0] && gds[0].url_path_prefix) ? gds[0].url_path_prefix : '/0:';
+    const first_prefix = (gds[0] && gds[0].url_path_prefix) ? gds[0].url_path_prefix.replace(/:$/,'') : '/0';
     return new Response('', {
       status: 302,
       headers: {
@@ -580,7 +580,7 @@ export async function handleRequest(request, event) {
   }
 
 
-  const command_reg = /^\/(?<slug>[A-Za-z0-9_-]+):(?<command>[a-zA-Z0-9]+)(\/.*)?$/g;
+  const command_reg = /^\/(?<slug>[A-Za-z0-9_-]+)(?:[:\/])(?<command>[a-zA-Z0-9]+)(\/.*)?$/g;
   const match = command_reg.exec(path);
   if (match) {
     const slug = match.groups.slug;
@@ -588,7 +588,7 @@ export async function handleRequest(request, event) {
     if (/^\d+$/.test(slug)) {
       order = Number(slug);
     } else {
-      order = gds.findIndex(g => (g.url_path_prefix || `/${g.order}:`) === `/${slug}:`);
+      order = gds.findIndex(g => ((g.url_path_prefix || `/${g.order}`).replace(/:$/,'') ) === `/${slug}`);
     }
     if (order >= 0 && order < gds.length) {
       gd = gds[order];
@@ -681,7 +681,7 @@ export async function handleRequest(request, event) {
 
 
 
-  const common_reg = /^\/[A-Za-z0-9_-]+:\/.*$/g;
+  const common_reg = /^\/[A-Za-z0-9_-]+(?:[:\/]).*$/g;
   try {
     if (!path.match(common_reg)) {
       return redirectToIndexPage();
@@ -693,7 +693,7 @@ export async function handleRequest(request, event) {
     if (/^\d+$/.test(slug)) {
       order = Number(slug);
     } else {
-      order = gds.findIndex(g => (g.url_path_prefix || `/${g.order}:`) === `/${slug}:`);
+      order = gds.findIndex(g => ((g.url_path_prefix || `/${g.order}`).replace(/:$/,'') ) === `/${slug}`);
     }
     if (order >= 0 && order < gds.length) {
       gd = gds[order];

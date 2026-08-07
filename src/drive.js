@@ -95,7 +95,7 @@ export class googleDrive {
     this.root = authConfig.roots[order];
     this.root.protect_file_link = this.root.protect_file_link || false;
     const slug = this.root.slug || this.root.url_path || this.root.path || String(order);
-    this.url_path_prefix = `/${slug}:`;
+    this.url_path_prefix = `/${slug}`;
     this.authConfig = authConfig;
     this.paths = [];
     this.files = [];
