@@ -72,7 +72,7 @@ export const homepage = `<!DOCTYPE html>
       </a>
       <div class="gdi-nav-sep"></div>
       <div class="gdi-nav-search">
-        <form class="gdi-search-form" method="get" action="/0:search">
+        <form class="gdi-search-form" method="get" action="/${authConfig.roots[0].slug || 0}/search">
           <input class="gdi-search-input" name="q" type="search" placeholder="Search files..." required>
           <button class="gdi-search-btn" type="submit"><i class="bi bi-search"></i></button>
         </form>
