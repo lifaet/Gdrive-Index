@@ -665,6 +665,8 @@ export async function handleRequest(request, event) {
     } else {
       return redirectToIndexPage();
     }
+    const rootAuthResponse = gd.basicAuthResponse(request);
+    if (rootAuthResponse) return rootAuthResponse;
   } catch (e) {
     return redirectToIndexPage();
   }
