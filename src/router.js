@@ -164,34 +164,49 @@ export async function handleRequest(request, event) {
         response.headers.set('Location', '/login?error=Invalid+Token');
         return response;
       }
-    } else if (authConfig.enable_login && request.method === 'POST' && path === '/login') {
+} else if (authConfig.enable_login && request.method === 'POST' && path === '/login') {
       console.log("POST Request for Login");
       const formdata = await request.formData();
       const username = formdata.get('username');
       const password = formdata.get('password');
+      const rootField = formdata.get('root');
       let user_found = false;
-      if (login_database == 'kv') {
-        const kv_key = await ENV.get(username);
-        if (kv_key !== null) {
-          user_found = kv_key == password;
-        }
-      } else if (login_database == 'd1') {
-        // Requires D1 binding named DB in wrangler.toml (Workers Paid plan)
-        const row = await DB.prepare('SELECT password FROM users WHERE username = ?').bind(username).first();
-        if (row) user_found = row.password === password;
-      } else if (login_database == 'hyperdrive') {
-        // Hyperdrive requires ES Module format worker (export default { fetch }).
-        // This service-worker format does not support it. See README for migration guide.
-        return new Response(JSON.stringify({ ok: false, message: 'Hyperdrive login_database is not supported in service-worker format. See README for migration guide.' }), {
-          status: 501, headers: { 'Content-Type': 'application/json; charset=utf-8' }
-        });
-      } else if (login_database == 'mongodb') {
-        // to be implemented later
-      } else { // local database
-        for (let i = 0; i < authConfig.users_list.length; i++) {
-          if (authConfig.users_list[i].username == username && authConfig.users_list[i].password == password) {
+      let redirectTo = '/';
+
+      // If a root index was provided from the login form, attempt per-root auth first
+      if (rootField !== null) {
+        const rootIndex = Number(rootField);
+        if (!Number.isNaN(rootIndex) && authConfig.roots && authConfig.roots[rootIndex]) {
+          const rootAuth = authConfig.roots[rootIndex].auth || null;
+          if (rootAuth && rootAuth[username] && rootAuth[username] === password) {
             user_found = true;
-            break;
+            redirectTo = `/${rootIndex}:/`;
+          }
+        }
+      }
+
+      // Fallback to global login/database if per-root auth not used or failed
+      if (!user_found) {
+        if (login_database == 'kv') {
+          const kv_key = await ENV.get(username);
+          if (kv_key !== null) {
+            user_found = kv_key == password;
+          }
+        } else if (login_database == 'd1') {
+          const row = await DB.prepare('SELECT password FROM users WHERE username = ?').bind(username).first();
+          if (row) user_found = row.password === password;
+        } else if (login_database == 'hyperdrive') {
+          return new Response(JSON.stringify({ ok: false, message: 'Hyperdrive login_database is not supported in service-worker format. See README for migration guide.' }), {
+            status: 501, headers: { 'Content-Type': 'application/json; charset=utf-8' }
+          });
+        } else if (login_database == 'mongodb') {
+          // to be implemented later
+        } else { // local database
+          for (let i = 0; i < authConfig.users_list.length; i++) {
+            if (authConfig.users_list[i].username == username && authConfig.users_list[i].password == password) {
+              user_found = true;
+              break;
+            }
           }
         }
       }
@@ -211,7 +226,7 @@ export async function handleRequest(request, event) {
       if (authConfig.ip_changed_action && user_ip) {
         await ENV.put(username + '_ip', user_ip);
       }
-      return new Response(JSON.stringify({ ok: true, redirect: '/' }), {
+      return new Response(JSON.stringify({ ok: true, redirect: redirectTo }), {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -697,7 +712,7 @@ export async function handleRequest(request, event) {
     console.log(file);
     const range = request.headers.get('Range');
     const inline = 'true' === url.searchParams.get('inline');
-    if (gd.root.protect_file_link && authConfig.enable_login) return login();
+    if (gd.root.protect_file_link && authConfig.enable_login) return login(gd.order);
     if (!file || !file.id) {
       return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
     }
