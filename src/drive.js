@@ -59,7 +59,13 @@ export async function fetchAccessToken() {
     await sleep(800 * (i + 1));
   }
   if (!response.ok) {
-    throw new Error(`fetchAccessToken failed with status ${response.status}`);
+    let detail = '';
+    try {
+      detail = await response.text();
+    } catch (err) {
+      detail = `unable to read response body: ${err.message}`;
+    }
+    throw new Error(`fetchAccessToken failed with status ${response.status}: ${detail}`);
   }
   return await response.json();
 }
