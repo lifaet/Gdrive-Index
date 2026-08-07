@@ -340,7 +340,7 @@ export const directlink = `
 
 export function login() {
   return new Response(login_html, {
-    status: 401,
+    status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8'
     }
