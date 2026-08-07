@@ -567,7 +567,8 @@ export async function handleRequest(request, event) {
     } else {
       return redirectToIndexPage();
     }
-    //for (const r = gd.basicAuthResponse(request); r;) return r;
+    const rootAuthResponse = gd.basicAuthResponse(request);
+    if (rootAuthResponse) return rootAuthResponse;
     const command = match.groups.command;
     if (command === 'search') {
       if (request.method === 'POST') {
