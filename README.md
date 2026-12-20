@@ -39,10 +39,10 @@ npx wrangler deploy
 
 ## Notes
 
-- No secrets are used yet — `authConfig.client_secret` /
-  `authConfig.refresh_token` are plain values in `config.js`. If you'd
-  rather not have those committed to GitHub in plaintext, they can be moved
-  to `wrangler secret put` later; ask and I'll wire that up.
+- Set these Cloudflare secrets before deploying (`npx wrangler secret put NAME`):
+  `CLIENT_ID`, `CLIENT_SECRET`, `REFRESH_TOKEN`, `CRYPTO_BASE_KEY` (exactly 32
+  characters, e.g. `openssl rand -hex 16`) and `HMAC_BASE_KEY` (e.g.
+  `openssl rand -hex 32`). For `wrangler dev`, put them in `.dev.vars`.
 - The Auth0-based whole-site login (`authConfig.enable_auth0_com`) is off
   by default. If you turn it on, you'll need a KV namespace — see the
   commented-out block in `wrangler.toml`.

@@ -11,6 +11,34 @@ export function htmlSafeJSON(obj) {
   return JSON.stringify(obj).replace(/<\//g, '<\\/');
 }
 
+// The hosted frontend builds /N:/ links. Rewrite them to the clean /N/ form as
+// they are added to the page, and show drive names in breadcrumbs.
+const clean_urls_script = `<script>
+  (function() {
+    function clean() {
+      document.querySelectorAll('a[href^="/"]').forEach(function(a) {
+        const href = a.getAttribute('href');
+        const next = href.replace(/^\\/(\\d+):(?=\\/)/, '/$1');
+        if (next !== href) a.setAttribute('href', next);
+      });
+      document.querySelectorAll('form[action$=":search"]').forEach(function(f) {
+        f.setAttribute('action', f.getAttribute('action').replace(/:search$/, '/search'));
+      });
+      document.querySelectorAll('.gdi-bc a').forEach(function(a) {
+        const m = /^\\/(\\d+)\\/$/.exec(a.getAttribute('href'));
+        const name = m && window.drive_names[m[1]];
+        if (name && a.textContent === m[1]) { a.textContent = name; a.title = name; }
+      });
+    }
+    new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
+    if (typeof window.title === 'function') {
+      const setTitle = window.title;
+      window.title = function(path) { return setTitle(path.replace(/^\\/(\\d+)(?=\\/)/, '/$1:')); };
+    }
+    clean();
+  })();
+  </script>`;
+
 export function html(current_drive_order = 0, model = {}) {
   return `<!DOCTYPE html>
 <html>
@@ -33,6 +61,7 @@ export function html(current_drive_order = 0, model = {}) {
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="${app_js_file}"></script>
+  ${clean_urls_script}
   <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 </head>
 <body>
@@ -100,6 +129,7 @@ export const homepage = `<!DOCTYPE html>
   </footer>
 
   <script src="${homepage_js_file}"></script>
+  ${clean_urls_script}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script>
     function toggleThemeHP() {
@@ -173,6 +203,7 @@ export const login_html = `<!DOCTYPE html>
     </div>
   </div>
   <script>
+    const loginRoot = '__LOGIN_ROOT__';
     document.getElementById('login-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const btn = document.getElementById('btn-login');
@@ -182,6 +213,7 @@ export const login_html = `<!DOCTYPE html>
         username: document.getElementById('username').value.trim(),
         password: document.getElementById('password').value
       });
+      if (loginRoot) body.set('root', loginRoot);
       fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
         .then(function(r) { return r.json(); })
         .then(function(data) {
@@ -193,7 +225,7 @@ export const login_html = `<!DOCTYPE html>
             btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Sign in';
           } else {
             btn.innerHTML = '<i class="bi bi-check-circle"></i> Signed in!';
-            setTimeout(function() { window.location.href = data.redirect || '/'; }, 300);
+            setTimeout(function() { if (loginRoot) window.location.reload(); else window.location.href = data.redirect || '/'; }, 300);
           }
         })
         .catch(function() {
@@ -235,12 +267,12 @@ export const not_found = `<!DOCTYPE html>
   <script>
   (function() {
     var el = document.getElementById("status");
-    var code = document.createElement(‘code’);
+    var code = document.createElement('code');
     code.textContent = window.location.pathname;
-    el.appendChild(document.createTextNode(‘The requested URL ‘));
+    el.appendChild(document.createTextNode('The requested URL '));
     el.appendChild(code);
-    el.appendChild(document.createTextNode(‘ was not found on this server.  ‘));
-    var ins = document.createElement(‘ins’);
+    el.appendChild(document.createTextNode(' was not found on this server.  '));
+    var ins = document.createElement('ins');
     ins.textContent = "That’s all we know.";
     el.appendChild(ins);
   })();
@@ -338,11 +370,13 @@ export const directlink = `
   </html>
   `;
 
-export function login() {
-  return new Response(login_html, {
-    status: 200,
+// `root` is the index of the protected root being opened, if any.
+export function login(root = null, status = 200) {
+  return new Response(login_html.replace('__LOGIN_ROOT__', root === null ? '' : String(root)), {
+    status,
     headers: {
-      'Content-Type': 'text/html; charset=utf-8'
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store'
     }
   });
 }

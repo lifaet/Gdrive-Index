@@ -7,8 +7,8 @@
    file by hand.
    ============================================================ */
 import { authConfig, uiConfig, GDOC_EXPORT_FORMATS, cdn_base, gds, drive_list } from './config.js';
-import { DriveFixedTerms, JSONWebToken, SearchFunction, enQuery, sleep, encryptString, genIntegrity } from './utils.js';
-import { html, not_found } from './templates.js';
+import { DriveFixedTerms, JSONWebToken, SearchFunction, enQuery, sleep, encryptString, decryptString, genIntegrity } from './utils.js';
+import { login, not_found } from './templates.js';
 
 
 
@@ -88,19 +88,46 @@ export async function generateLink(file_id, user_ip) {
   return await res.json();
 }*/
 
+// Each unlocked root has its own cookie, so one user can have a different
+// password per root. The password is re-checked on every request, which means
+// changing it in the config locks out existing logins.
+export async function hasRootAccess(request, order) {
+  const auth = authConfig.roots[order].auth;
+  if (!auth) return false;
+  const cookie = (request.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)access_${order}=([^;]*)`));
+  if (!cookie) return false;
+  try {
+    const [user, pass, expiry] = await Promise.all(cookie[1].split('|').map(decryptString));
+    return Number(expiry) > Date.now() && Object.hasOwn(auth, user) && auth[user] === pass;
+  } catch (_) {
+    return false;
+  }
+}
+
 // start of class googleDrive
 export class googleDrive {
   constructor(authConfig, order) {
     this.order = order;
     this.root = authConfig.roots[order];
-    this.root.protect_file_link = this.root.protect_file_link || false;
-    const slug = this.root.slug || this.root.url_path || this.root.path || String(order);
-    this.url_path_prefix = `/${slug}`;
+    // Only an explicit false opens direct links of a root with auth
+    this.root.protect_file_link = this.root.protect_file_link !== false;
+    this.url_path_prefix = `/${order}`;
     this.authConfig = authConfig;
     this.paths = [];
     this.files = [];
     this.passwords = [];
     this.paths["/"] = this.root['id'];
+  }
+  // null when the visitor may open this root, otherwise the response to send.
+  async accessDenied(request) {
+    if (!this.root.auth || await hasRootAccess(request, this.order)) return null;
+    if (request.method === 'POST') {
+      return new Response(JSON.stringify({ error: { message: 'Login required for this drive.' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' }
+      });
+    }
+    return login(this.order, 401);
   }
   async init() {
     await getAccessToken();
@@ -332,71 +359,6 @@ export class googleDrive {
     };
   }
 
-  async findParentFilesRecursion(child_id, drive_index_no, contain_myself = true) {
-    const gd = this;
-    const gd_root_id = gd.root.id;
-    const user_drive_real_root_id = authConfig.user_drive_real_root_id;
-    const is_user_drive = gd.root_type === DriveFixedTerms.gd_root_type.user_drive;
-    const target_top_id = is_user_drive ? user_drive_real_root_id : gd_root_id;
-    const fields = DriveFixedTerms.default_file_fields;
-    const parent_files = [];
-    let meet_top = false;
-    async function addItsFirstParent(file_obj) {
-      if (!file_obj) return;
-      if (!file_obj.parents) return null;
-      if (file_obj.parents.length < 1) return;
-      const p_ids = file_obj.parents;
-      if (p_ids && p_ids.length > 0) {
-        const first_p_id = p_ids[0];
-        console.log(first_p_id);
-        if (drive_list.includes(first_p_id) || first_p_id === target_top_id) {
-          meet_top = true;
-          drive_index_no = first_p_id === target_top_id ? gd.order : drive_list.indexOf(first_p_id);
-          return drive_index_no;
-        }
-        const p_file_obj = await gd.findItemById(first_p_id);
-        if (p_file_obj && p_file_obj.id) {
-          parent_files.push(p_file_obj);
-          await addItsFirstParent(p_file_obj);
-        }
-      }
-      return drive_index_no;
-    }
-
-    const child_obj = await gd.findItemById(child_id);
-    if (contain_myself) {
-      parent_files.push(child_obj);
-    }
-    const drive_id = await addItsFirstParent(child_obj);
-    console.log("parents -- " + JSON.stringify(parent_files));
-    return meet_top ? [parent_files, drive_index_no] : null;
-  }
-
-  async findPathById(child_id) {
-    let p_files;
-    let drive_index_no = 0;
-    try {
-      [p_files, drive_index_no] = await this.findParentFilesRecursion(child_id);
-    } catch (error) {
-      return null;
-    }
-
-    if (!p_files || p_files.length < 1) return '';
-
-    const cache = [];
-    // Cache the path and id of each level found
-    p_files.forEach((value, idx) => {
-      const is_folder = idx === 0 ? (p_files[idx].mimeType === DriveFixedTerms.folder_mime_type) : true;
-      let path = '/' + p_files.slice(idx).map(it => encodeURIComponent(it.name)).reverse().join('/');
-      if (is_folder) path += '/';
-      cache.push({
-        id: p_files[idx].id,
-        path: path
-      });
-    });
-    return [cache[0].path, drive_index_no];
-  }
-
   async findItemById(id) {
     const url = `https://www.googleapis.com/drive/v3/files/${id}?fields=${DriveFixedTerms.default_file_fields}&supportsAllDrives=true`;
     const requestOption = await this.requestOptions();
@@ -580,6 +542,35 @@ export class googleDrive {
 }
 // end of class googleDrive
 export const drive = new googleDrive(authConfig, 0);
+
+// Walk up the parents of a Drive ID to the nearest configured root.
+// Returns { order, path }, or null when it is outside every root or can't be
+// resolved. Callers must treat null as "no access".
+export async function locateId(id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
+  const rootIndex = item_id => {
+    const i = drive_list.indexOf(item_id);
+    return i < 0 && item_id === authConfig.user_drive_real_root_id ? drive_list.indexOf('root') : i;
+  };
+  // Roots without their own credentials all see the same files: try those once.
+  const hasOwnCreds = gd => gd.root.client_id || gd.root.service_account;
+  const clients = gds.filter((gd, i) => hasOwnCreds(gd) || gds.findIndex(g => !hasOwnCreds(g)) === i);
+  for (const gd of clients) {
+    let path = '';
+    let current = id;
+    for (let depth = 0; current && depth < 50; depth++) {
+      const order = rootIndex(current);
+      if (order >= 0) return { order, path: path || '/' };
+      const item = await gd.findItemById(current);
+      if (!item || !item.id) break;
+      const is_folder = depth > 0 || item.mimeType === DriveFixedTerms.folder_mime_type;
+      path = '/' + encodeURIComponent(item.name) + (path || (is_folder ? '/' : ''));
+      current = item.parents && item.parents[0];
+    }
+  }
+  return null;
+}
+
 export async function download(id, range = '', inline, exportFmt = null) {
   // Short-circuit: if this is the primary domain and downloads go through a secondary domain,
   // serve the "downloads disabled" page immediately — no Google API call needed.
@@ -634,7 +625,7 @@ export async function download(id, range = '', inline, exportFmt = null) {
       headers
     } = res = new Response(res.body, res);
     headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
-    headers.set("Content-Length", file.size);
+    if (res.status !== 206 && file.size) headers.set("Content-Length", file.size);
     authConfig.enable_cors_file_down && headers.append('Access-Control-Allow-Origin', '*');
     inline === true && headers.set('Content-Disposition', 'inline');
     return res;

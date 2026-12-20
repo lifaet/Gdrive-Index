@@ -8,7 +8,7 @@
 import { authConfig, blocked_region, blocked_asn, cdn_base, environment, gds, drive_list } from './config.js';
 import { html, login, homepage, not_found, asn_blocked, directlink } from './templates.js';
 import { checkintegrity, decodeJwtToken, decryptString, encryptString, genIntegrity } from './utils.js';
-import { download, generateLink, googleDrive, drive } from './drive.js';
+import { download, generateLink, googleDrive, hasRootAccess, locateId } from './drive.js';
 
 
 
@@ -67,8 +67,10 @@ export async function handleRequest(request, event) {
   if (path == '/logout') {
     const response = new Response("", {});
     response.headers.set('Set-Cookie', `session=; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
-    const logoutRedirect = authConfig.enable_login ? '/login' : '/';
-    response.headers.set("Refresh", `0; url=${logoutRedirect}`);
+    authConfig.roots.forEach((_, i) => {
+      response.headers.append('Set-Cookie', `access_${i}=; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+    });
+    response.headers.set("Refresh", `0; url=${authConfig.require_login_for_site ? '/login' : '/'}`);
     return response;
   }
   // /findpath is handled after gds init below
@@ -76,13 +78,11 @@ export async function handleRequest(request, event) {
     const login_database = authConfig.login_database.toLowerCase();
     // Serve the login page directly for GET /login to avoid redirect loops
     if (request.method === 'GET' && path === '/login') {
-      return new Response(login(), {
-        status: 200,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' }
-      });
+      return login();
     }
     //console.log("Login Enabled")
-    if (path == '/download.aspx' && !authConfig.disable_anonymous_download) {
+    const needs_site_login = path == '/download.aspx' ? authConfig.disable_anonymous_download : authConfig.require_login_for_site;
+    if (path == '/download.aspx' && !needs_site_login) {
       console.log("Anonymous Download");
     } else if (path == '/google_callback') {
       // Extract the authorization code from the query parameters
@@ -180,20 +180,21 @@ export async function handleRequest(request, event) {
       let user_found = false;
       let redirectTo = '/';
 
-      // If a root index was provided from the login form, attempt per-root auth first
-      if (rootField !== null) {
-        const rootIndex = Number(rootField);
-        if (!Number.isNaN(rootIndex) && authConfig.roots && authConfig.roots[rootIndex]) {
-          const rootAuth = authConfig.roots[rootIndex].auth || null;
-          if (rootAuth && rootAuth[username] && rootAuth[username] === password) {
-            user_found = true;
-            redirectTo = `/${rootIndex}:/`;
-          }
-        }
+      // Roots this username/password pair unlocks
+      const unlocked = authConfig.roots
+        .map((r, i) => (r.auth && Object.hasOwn(r.auth, username) && r.auth[username] === password ? i : -1))
+        .filter(i => i >= 0);
+      if (rootField) {
+        // Login page of one protected root: the pair must be valid for that root
+        user_found = unlocked.includes(Number(rootField));
+        redirectTo = `/${Number(rootField)}/`;
+      } else if (unlocked.length) {
+        user_found = true;
+        if (unlocked.length === 1) redirectTo = `/${unlocked[0]}/`;
       }
 
       // Fallback to global login/database if per-root auth not used or failed
-      if (!user_found) {
+      if (!user_found && !rootField) {
         if (login_database == 'kv') {
           const kv_key = await ENV.get(username);
           if (kv_key !== null) {
@@ -233,14 +234,15 @@ export async function handleRequest(request, event) {
       if (authConfig.ip_changed_action && user_ip) {
         await ENV.put(username + '_ip', user_ip);
       }
-      return new Response(JSON.stringify({ ok: true, redirect: redirectTo }), {
+      const response = new Response(JSON.stringify({ ok: true, redirect: redirectTo }), {
         status: 200,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Set-Cookie': `session=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${86400 * authConfig.login_days}`,
-        }
+        headers: { 'Content-Type': 'application/json; charset=utf-8' }
       });
-    } else {
+      for (const name of ['session', ...unlocked.map(i => `access_${i}`)]) {
+        response.headers.append('Set-Cookie', `${name}=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${86400 * authConfig.login_days}`);
+      }
+      return response;
+    } else if (needs_site_login) {
       // Validate session for all other requests (GET, POST API calls, etc.)
       const cookie = request.headers.get('cookie');
       if (cookie && cookie.includes('session=')) {
@@ -331,6 +333,7 @@ export async function handleRequest(request, event) {
               break;
             }
           }
+          if (!user_found) user_found = authConfig.roots.some(r => r.auth && Object.hasOwn(r.auth, username));
         }
         if (!user_found) {
           const response = new Response('Invalid User! Something Wrong', {});
@@ -368,11 +371,10 @@ export async function handleRequest(request, event) {
   let gd;
 
   function redirectToIndexPage() {
-    const first_prefix = (gds[0] && gds[0].url_path_prefix) ? gds[0].url_path_prefix.replace(/:$/,'') : '/0';
     return new Response('', {
       status: 302,
       headers: {
-        'Location': `${url.origin}${first_prefix}/`
+        'Location': `${url.origin}/0/`
       }
     });
   }
@@ -394,79 +396,15 @@ export async function handleRequest(request, event) {
   } else if (path == '/' && url.searchParams.has('driveid')) {
     // Cross-drive ID lookup: /?driveid=GOOGLE_DRIVE_ID[&view=true]
     const raw_id = url.searchParams.get('driveid');
-    const view_param = url.searchParams.get('view') || 'false';
     if (raw_id) {
-      let found_path = null;
-      let found_drive = 0;
-      for (let i = 0; i < gds.length; i++) {
-        try {
-          const result = await gds[i].findPathById(raw_id);
-          if (result && result[0]) {
-            found_path = result[0];
-            found_drive = (result[1] !== undefined) ? result[1] : i;
-            break;
-          }
-        } catch (_) {}
-      }
-      if (found_path) {
-        const suffix = view_param === 'true' ? '?a=view' : '';
-        return Response.redirect(url.origin + '/' + found_drive + ':' + found_path + suffix, 302);
-      }
-      // Not in any drive hierarchy — check if accessible via credentials (fallback)
-      try {
-        const file = await gds[0].findItemById(raw_id);
-        if (file && file.id) {
-          const encrypted_id = await encryptString(raw_id);
-          return Response.redirect(url.origin + '/fallback?id=' + encodeURIComponent(encrypted_id), 302);
-        }
-      } catch (_) {}
-      return new Response(JSON.stringify({ error: 'File not found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json;charset=UTF-8' }
-      });
+      return redirectToId(request, url, raw_id);
     }
     return new Response(homepage, {
       status: 200,
       headers: { "content-type": "text/html;charset=UTF-8" },
     });
   } else if (path == '/findpath') {
-    const id = url.searchParams.get('id');
-    const view = url.searchParams.get('view') || 'false';
-    if (!id) {
-      return new Response(JSON.stringify({ error: 'Missing id parameter' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json;charset=UTF-8' }
-      });
-    }
-    // Try all drives to find the file/folder path
-    let found_path = null;
-    let found_drive_idx = 0;
-    for (let i = 0; i < gds.length; i++) {
-      try {
-        const result = await gds[i].findPathById(id);
-        if (result && result[0]) {
-          found_path = result[0];
-          found_drive_idx = (result[1] !== undefined) ? result[1] : i;
-          break;
-        }
-      } catch (_) {}
-    }
-    if (found_path) {
-      const suffix = view === 'true' ? '?a=view' : '';
-      return Response.redirect(url.origin + '/' + found_drive_idx + ':' + found_path + suffix, 302);
-    }
-    // Not in any configured drive hierarchy — check if accessible via credentials (fallback)
-    try {
-      const file = await gds[0].findItemById(id);
-      if (file && file.id) {
-        const encrypted_id = await encryptString(id);
-        return Response.redirect(url.origin + '/fallback?id=' + encodeURIComponent(encrypted_id), 302);
-      }
-    } catch (_) {}
-    return new Response(JSON.stringify({ error: 'File not found' }), {
-      status: 404,
-      headers: { 'Content-Type': 'application/json;charset=UTF-8' }
-    });
+    return redirectToId(request, url, url.searchParams.get('id'));
   } else if (path == '/') {
     return new Response(homepage, {
       status: 200,
@@ -528,7 +466,13 @@ export async function handleRequest(request, event) {
   }
 
   if (path == '/copy' && request.method === 'POST') {
-    // Copy a file to the user's own Google Drive folder
+    // Copy a file to the user's own Google Drive folder.
+    // Writes with the owner's credentials, so never open to anonymous visitors.
+    if (!await isLoggedIn(request)) {
+      return new Response(JSON.stringify({ error: { message: 'Login required' } }), {
+        status: 401, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+      });
+    }
     // Requires: service account added to source folder, or shared file access
     const formText = await request.text();
     const formdata = new URLSearchParams(formText);
@@ -547,6 +491,8 @@ export async function handleRequest(request, event) {
         status: 400, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
       });
     }
+    const { denied } = await authorizeId(request, file_id);
+    if (denied) return denied;
     const copyUrl = `https://www.googleapis.com/drive/v3/files/${file_id}/copy?supportsAllDrives=true`;
     const gd0 = gds[0];
     const reqOpts = await gd0.requestOptions({ 'Content-Type': 'application/json' }, 'POST');
@@ -580,24 +526,27 @@ export async function handleRequest(request, event) {
   }
 
 
-  const command_reg = /^\/(?<slug>[A-Za-z0-9_-]+)(?:[:\/])(?<command>[a-zA-Z0-9]+)(\/.*)?$/g;
-  const match = command_reg.exec(path);
-  if (match) {
-    const slug = match.groups.slug;
-    let order;
-    if (/^\d+$/.test(slug)) {
-      order = Number(slug);
-    } else {
-      order = gds.findIndex(g => ((g.url_path_prefix || `/${g.order}`).replace(/:$/,'') ) === `/${slug}`);
-    }
-    if (order >= 0 && order < gds.length) {
-      gd = gds[order];
-    } else {
-      return redirectToIndexPage();
-    }
-    const rootAuthResponse = gd.basicAuthResponse(request);
-    if (rootAuthResponse) return rootAuthResponse;
-    const command = match.groups.command;
+  const seg = path.split('/')[1] || '';
+  const m = /^([A-Za-z0-9_-]+)(?::([a-zA-Z0-9]*))?$/.exec(seg);
+  if (!m) return redirectToIndexPage();
+  const order = /^\d+$/.test(m[1]) ? Number(m[1]) : gds.findIndex(g => g.root.slug === m[1]);
+  if (!(order >= 0 && order < gds.length)) return redirectToIndexPage();
+  gd = gds[order];
+  // Pages and files live at /N/path (slugs redirect there). The colon form is
+  // only for the hosted frontend's API calls, /N:command.
+  let command = m[2] || '';
+  const rest = path.slice(seg.length + 1);
+  const is_api_call = command && m[1] === String(order) && (request.method === 'POST' || command !== 'search');
+  if (seg.includes(':') && !is_api_call) {
+    return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
+  }
+  if (!command && (seg !== String(order) || !rest)) {
+    return Response.redirect(url.origin + `/${order}${rest || '/'}` + url.search, request.method === 'POST' ? 307 : 302);
+  }
+  if (!command && rest === '/search' && request.method !== 'POST' && url.searchParams.has('q')) command = 'search';
+  const rootAuthResponse = !command && isOpenDirectLink(request, url, gd) ? null : await gd.accessDenied(request);
+  if (rootAuthResponse) return rootAuthResponse;
+  if (command) {
     if (command === 'search') {
       if (request.method === 'POST') {
         return handleSearch(request, gd, user_ip);
@@ -615,7 +564,7 @@ export async function handleRequest(request, event) {
         });
       }
     } else if (command === 'id2path' && request.method === 'POST') {
-      return handleId2Path(request, gd);
+      return handleId2Path(request);
     } else if (command === 'fallback' && request.method === 'POST') {
       const formdata = await request.json();
       let id;
@@ -626,6 +575,8 @@ export async function handleRequest(request, event) {
           status: 400, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
         });
       }
+      const { denied } = await authorizeId(request, id);
+      if (denied) return denied;
       const type = formdata.type;
       if (type && type == 'folder') {
         const page_token = formdata.page_token || null;
@@ -662,8 +613,14 @@ export async function handleRequest(request, event) {
         headers: { 'Content-Type': 'application/json;charset=UTF-8' }
       });
     } else if (command === 'findpath' && request.method === 'GET') {
-      return findId2Path(gd, url);
+      return redirectToId(request, url, url.searchParams.get('id'));
     } else if (command === 'quota' && request.method === 'GET') {
+      // Includes the owner's name and email
+      if (!await isLoggedIn(request)) {
+        return new Response(JSON.stringify({ error: 'Login required' }), {
+          status: 401, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        });
+      }
       const requestOption = await gd.requestOptions();
       const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota,user', requestOption);
       if (!res.ok) {
@@ -680,29 +637,6 @@ export async function handleRequest(request, event) {
   }
 
 
-
-  const common_reg = /^\/[A-Za-z0-9_-]+(?:[:\/]).*$/g;
-  try {
-    if (!path.match(common_reg)) {
-      return redirectToIndexPage();
-    }
-    const split = path.split("/");
-    const prefix = split[1];
-    const slug = prefix.slice(0, -1);
-    let order;
-    if (/^\d+$/.test(slug)) {
-      order = Number(slug);
-    } else {
-      order = gds.findIndex(g => ((g.url_path_prefix || `/${g.order}`).replace(/:$/,'') ) === `/${slug}`);
-    }
-    if (order >= 0 && order < gds.length) {
-      gd = gds[order];
-    } else {
-      return redirectToIndexPage();
-    }
-  } catch (e) {
-    return redirectToIndexPage();
-  }
 
   //path = path.replace(gd.url_path_prefix, '') || '/';
   if (request.method == 'POST') {
@@ -730,7 +664,6 @@ export async function handleRequest(request, event) {
     console.log(file);
     const range = request.headers.get('Range');
     const inline = 'true' === url.searchParams.get('inline');
-    if (gd.root.protect_file_link && authConfig.enable_login) return login();
     if (!file || !file.id) {
       return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
     }
@@ -771,7 +704,7 @@ export async function apiRequest(request, gd, user_ip) {
       }
     }
 
-    list_result.data.files = await Promise.all(list_result.data.files.map(async (file) => {
+    const files = await Promise.all(list_result.data.files.map(async (file) => {
       const {
         driveId,
         id,
@@ -797,7 +730,7 @@ export async function apiRequest(request, gd, user_ip) {
     }));
 
 
-    const encryptedFiles = list_result;
+    const encryptedFiles = { ...list_result, data: { ...list_result.data, files } };
 	const data = JSON.stringify(encryptedFiles);
     return new Response(data, {
 		status: 200,
@@ -869,6 +802,16 @@ export async function handleSearch(request, gd, user_ip = '') {
   if (!searchResult.data || !searchResult.data.files) {
     return new Response(JSON.stringify({ nextPageToken: null, curPageIndex: 0, data: { files: [] } }), option);
   }
+  // Search can match files outside this root: keep only those the user may open.
+  const allowed = await Promise.all(searchResult.data.files.map(async (file) => {
+    if (file.driveId && file.driveId === gd.root.id) return true;
+    try {
+      return !(await authorizeId(request, file.id, gd)).denied;
+    } catch (_) {
+      return false;
+    }
+  }));
+  searchResult.data.files = searchResult.data.files.filter((_, i) => allowed[i]);
   searchResult.data.files = await Promise.all(searchResult.data.files.map(async (file) => {
     const {
       driveId,
@@ -896,8 +839,7 @@ export async function handleSearch(request, gd, user_ip = '') {
   return new Response(JSON.stringify(searchResult), option);
 }
 
-export async function handleId2Path(request, gd) {
-  const url = new URL(request.url);
+export async function handleId2Path(request) {
   const option = {
     status: 200,
     headers: {
@@ -909,12 +851,9 @@ export async function handleId2Path(request, gd) {
   try {
     const data = await request.json();
     const id = await decryptString(data.id);
-    const result = await gd.findPathById(id);
-    if (!result || !result[0]) {
-      return new Response(JSON.stringify({ path: null }), { status: 404, headers: option.headers });
-    }
-    const [path, prefix] = result;
-    const jsonpath = JSON.stringify({ path: '/' + prefix + ':' + path });
+    const { found, denied } = await authorizeId(request, id);
+    if (denied) return denied;
+    const jsonpath = JSON.stringify({ path: '/' + found.order + found.path });
     console.log(jsonpath);
     return new Response(jsonpath, option);
   } catch (error) {
@@ -931,53 +870,51 @@ export async function handleId2Path(request, gd) {
   }
 }
 
-export async function findId2Path(gd, url) {
-  const id = url.searchParams.get('id');
-  const view = url.searchParams.get('view') || 'false';
+// With protect_file_link: false, /N/folder/file.ext works without a password.
+// Folders, search, ?a=view pages and API calls stay behind the root's auth.
+function isOpenDirectLink(request, url, gd) {
+  if (gd.root.protect_file_link || !['GET', 'HEAD'].includes(request.method)) return false;
+  const path = url.pathname;
+  if (!path.startsWith(`${gd.url_path_prefix}/`) || path.endsWith('/') || url.searchParams.has('a')) return false;
+  try {
+    return decodeURIComponent(path.split('/').pop()).toLowerCase() !== '.password';
+  } catch (_) {
+    return false;
+  }
+}
+
+// True when the visitor has unlocked at least one protected root.
+async function isLoggedIn(request) {
+  const checks = await Promise.all(authConfig.roots.map((_, i) => hasRootAccess(request, i)));
+  return checks.includes(true);
+}
+
+// Every lookup by Drive ID must pass through here. An ID outside all roots is
+// "not found"; one inside a protected root needs that root's password.
+// `current` is a root the caller has already been authorized for.
+async function authorizeId(request, id, current = null) {
+  const found = await locateId(id);
+  if (!found) {
+    return {
+      denied: new Response(JSON.stringify({ path: null, error: { message: 'File not found' } }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+      })
+    };
+  }
+  const owner = gds[found.order];
+  return { found, denied: owner === current ? null : await owner.accessDenied(request) };
+}
+
+async function redirectToId(request, url, id) {
   if (!id) {
     return new Response(JSON.stringify({ error: 'Missing id parameter' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json;charset=UTF-8' }
     });
   }
-  // Try the specified drive first
-  let found_path = null;
-  let found_drive_idx = gd.order;
-  try {
-    const result = await gd.findPathById(id);
-    if (result && result[0]) {
-      found_path = result[0];
-      found_drive_idx = (result[1] !== undefined) ? result[1] : gd.order;
-    }
-  } catch (_) {}
-  // If not found, try all other configured drives
-  if (!found_path) {
-    for (let i = 0; i < gds.length; i++) {
-      if (gds[i] === gd) continue;
-      try {
-        const result = await gds[i].findPathById(id);
-        if (result && result[0]) {
-          found_path = result[0];
-          found_drive_idx = (result[1] !== undefined) ? result[1] : i;
-          break;
-        }
-      } catch (_) {}
-    }
-  }
-  if (found_path) {
-    const suffix = view === 'true' ? '?a=view' : '';
-    return Response.redirect(url.origin + '/' + found_drive_idx + ':' + found_path + suffix, 302);
-  }
-  // Not in any drive hierarchy — check if accessible via credentials (fallback)
-  try {
-    const file = await gd.findItemById(id);
-    if (file && file.id) {
-      const encrypted_id = await encryptString(id);
-      return Response.redirect(url.origin + '/fallback?id=' + encodeURIComponent(encrypted_id), 302);
-    }
-  } catch (_) {}
-  return new Response(JSON.stringify({ error: 'File not found' }), {
-    status: 404,
-    headers: { 'Content-Type': 'application/json;charset=UTF-8' }
-  });
+  const { found, denied } = await authorizeId(request, id);
+  if (denied) return denied;
+  const suffix = url.searchParams.get('view') === 'true' ? '?a=view' : '';
+  return Response.redirect(url.origin + '/' + found.order + found.path + suffix, 302);
 }
