@@ -715,9 +715,10 @@ export async function apiRequest(request, gd, user_ip) {
       const encryptedId = await encryptString(id);
       const encryptedDriveId = await encryptString(driveId);
 
+      // Clean direct link: /N/folder/file.ext (served by the path handler)
       let link = null;
       if (mimeType !== 'application/vnd.google-apps.folder') {
-        link = await generateLink(id, user_ip);
+        link = url.pathname + encodeURIComponent(fileWithoutId.name);
       }
 
       return {
@@ -756,7 +757,7 @@ export async function apiRequest(request, gd, user_ip) {
 
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
-    const link = await generateLink(id, user_ip);
+    const link = url.pathname;
     const encryptedFile = {
       ...fileWithoutId,
       id: encryptedId,

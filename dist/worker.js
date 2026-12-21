@@ -98,6 +98,12 @@ const authConfig = {
       "slug": "azad",
       "protect_file_link": false,
       "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
+    }, {
+      "id": "19K7ebKvROrn8xbegNmz4JgBNcMuqTlYa",
+      "name": "Mirror",
+      "slug": "Mirror",
+      "protect_file_link": false,
+      // "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
     }
   ]
 };
@@ -113,14 +119,14 @@ const GDOC_EXPORT_FORMATS = {
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
   "version": CDN_VERSION, // auto-updated by build script — get latest code using generator at https://bdi-generator.hashhackers.com
-  "debug_mode": true, // set to true to show a debug panel in the footer with API requests, errors, and page info
+  "debug_mode": false, // set to true to show a debug panel in the footer with API requests, errors, and page info
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": false, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
   "favicon": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/favicon.ico',
   // if logo is true then link otherwise just text for name
-  "logo_link_name": '',
+  "logo_link_name": authConfig.siteName,
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -163,10 +169,11 @@ const uiConfig = {
 };
 
 const player_config = {
-  "player": "videojs", // videojs || plyr || dplayer || jwplayer
+  "player": "movi", // movi || videojs || plyr || dplayer || jwplayer
   "videojs_version": "8.12.0", // Change videojs version in future when needed.
   "plyr_io_version": "3.7.8",
-  "jwplayer_version": "8.16.2"
+  "jwplayer_version": "8.16.2",
+  "movi_src": "https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.global.js" // movi-player: plays MKV / HEVC / AC-3 in the browser
 };
 
 // DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
@@ -396,7 +403,6 @@ function decodeJwtToken(token) {
 
   return JSON.parse(jsonPayload);
 }
-
 // ===== src/templates.js =====
 /* ============================================================
    TEMPLATES
@@ -405,6 +411,319 @@ function decodeJwtToken(token) {
    updates never overwrite it automatically, only warn if
    upstream's version has changed shape.
    ============================================================ */
+
+/* ---------- THEME: the glass look and the extra UI features ----------
+   Sits on top of the hosted gdi.min.css / app.min.js. Change colours here. */
+// Runs in <head>, before first paint. Light unless the visitor chose otherwise.
+const theme_init = `<script>
+  try {
+    if (!localStorage.getItem('gdi-theme')) localStorage.setItem('gdi-theme', 'light');
+    document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('gdi-theme'));
+    document.documentElement.setAttribute('data-view', localStorage.getItem('gdi-view') || 'list');
+  } catch (_) { document.documentElement.setAttribute('data-bs-theme', 'light'); }
+  </script>`;
+
+const theme_css = `
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+  <style>
+  :root,[data-bs-theme="light"]{
+    --gdi-font:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;
+    --gdi-bg:#e9f1f8;--gdi-surface:#fff;--gdi-surface-2:rgba(255,255,255,.55);
+    --gdi-border:rgba(40,80,130,.2);--gdi-border-faint:rgba(40,80,130,.11);
+    --gdi-text:#10213a;--gdi-text-muted:#40526d;--gdi-text-xmuted:#586a84;
+    --gdi-accent:#0a5fcc;--gdi-accent-hover:#084a9f;--gdi-accent-soft:rgba(10,95,204,.11);
+    --gdi-folder:#b96a00;--gdi-row-hover:rgba(255,255,255,.75);
+    --gdi-nav-bg:rgba(255,255,255,.66);--gdi-nav-text:#10213a;--gdi-nav-border:rgba(40,80,130,.16);--gdi-nav-hover:rgba(10,95,204,.1);
+    --gdi-radius:18px;--gdi-radius-sm:11px;
+    --zx-glass:rgba(255,255,255,.62);--zx-edge:rgba(255,255,255,.95);
+    --zx-shadow:0 14px 38px -14px rgba(28,62,110,.3);
+    --zx-ok:#0b6b49;--zx-ok-soft:rgba(16,150,102,.14);--zx-lock:#8f4a00;--zx-lock-soft:rgba(217,130,20,.17);
+    --zx-glow:radial-gradient(60vw 50vw at 6% -8%,#b9dcff 0,transparent 62%),radial-gradient(52vw 46vw at 102% 8%,#bdf0e2 0,transparent 60%),radial-gradient(56vw 44vw at 62% 108%,#ffdcc4 0,transparent 60%);
+  }
+  [data-bs-theme="dark"]{
+    --gdi-bg:#0b1524;--gdi-surface:#15233a;--gdi-surface-2:rgba(255,255,255,.05);
+    --gdi-border:rgba(170,205,255,.2);--gdi-border-faint:rgba(170,205,255,.1);
+    --gdi-text:#eef4fd;--gdi-text-muted:#b3c3da;--gdi-text-xmuted:#94a7c2;
+    --gdi-accent:#7db8ff;--gdi-accent-hover:#a8d0ff;--gdi-accent-soft:rgba(125,184,255,.16);
+    --gdi-folder:#ffc261;--gdi-row-hover:rgba(255,255,255,.07);
+    --gdi-nav-bg:rgba(14,27,46,.72);--gdi-nav-text:#eef4fd;--gdi-nav-border:rgba(170,205,255,.15);--gdi-nav-hover:rgba(125,184,255,.16);
+    --zx-glass:rgba(30,49,80,.55);--zx-edge:rgba(255,255,255,.13);
+    --zx-shadow:0 16px 40px -14px rgba(0,0,0,.65);
+    --zx-ok:#7fe3ba;--zx-ok-soft:rgba(70,210,150,.16);--zx-lock:#ffc882;--zx-lock-soft:rgba(255,180,80,.16);
+    --zx-glow:radial-gradient(60vw 50vw at 6% -8%,#17406f 0,transparent 62%),radial-gradient(52vw 46vw at 102% 8%,#124a48 0,transparent 60%),radial-gradient(56vw 44vw at 62% 108%,#4a3029 0,transparent 60%);
+  }
+  body{font-size:15px;background:var(--gdi-bg);-webkit-font-smoothing:antialiased}
+  body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--zx-glow);pointer-events:none}
+  :focus-visible{outline:2px solid var(--gdi-accent)!important;outline-offset:2px}
+
+  .gdi-panel,.gdi-viewer-card,.gdi-login-card,.gdi-drive-card,.gdi-select-bar,.zx-message{
+    background:var(--zx-glass);border:1px solid var(--zx-edge);box-shadow:var(--zx-shadow);
+    -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
+
+  .gdi-nav{height:62px;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
+  #content{padding-top:62px!important}
+  .gdi-logo{font-size:18px;font-weight:800}
+  .gdi-logo i{color:var(--gdi-accent);font-size:22px}
+  .gdi-nav-btn{min-height:40px;min-width:40px;justify-content:center;font-size:14px;font-weight:600;border-radius:12px}
+  #theme-toggle{font-size:17px}
+  .gdi-search-form,[data-bs-theme="dark"] .gdi-search-form{background:var(--gdi-surface);border:1px solid var(--gdi-border);border-radius:13px}
+  .gdi-search-input{font-size:15px;padding:9px 14px}
+  .gdi-search-input::placeholder,[data-bs-theme="dark"] .gdi-search-input::placeholder,.gdi-filter-input::placeholder{color:var(--gdi-text-xmuted)}
+  .gdi-search-btn,[data-bs-theme="dark"] .gdi-search-btn{color:var(--gdi-text-muted);font-size:15px}
+  .gdi-nav .dropdown-menu,.dropdown-menu{background:var(--gdi-surface);border:1px solid var(--gdi-border);border-radius:14px;padding:6px;box-shadow:var(--zx-shadow)}
+  .gdi-nav .dropdown-item,.dropdown-item{font-size:14.5px;padding:10px 12px;border-radius:9px}
+
+  .gdi-wrap,.gdi-nav-inner{max-width:none;padding:0 clamp(16px,2vw,36px)}
+  .gdi-viewer{max-width:none;margin-left:0;margin-right:0;padding:0}
+  .gdi-breadcrumb-wrap{padding:22px 0 6px}
+  .gdi-bc{font-size:15px}
+  .gdi-bc a{font-weight:600;padding:4px 7px;border-radius:8px}
+  .gdi-bc-cur{font-weight:700;padding:4px 7px}
+  .gdi-bc-sep{font-size:13px}
+  .gdi-select-bar{border-radius:14px;margin-top:16px;padding:8px 14px;font-size:14.5px;font-weight:600}
+  .gdi-alert{font-size:14.5px;border-radius:12px}
+  .gdi-toolbar{flex-wrap:wrap;gap:10px;padding:12px 14px;background:transparent}
+  .gdi-filter-input{font-size:14.5px;padding:8px 12px 8px 32px;border-radius:11px;max-width:240px}
+  .gdi-list-header{font-size:13px;text-transform:none;letter-spacing:0;color:var(--gdi-text-muted);padding:9px 16px;background:transparent}
+  .gdi-sort-header::after{opacity:.6}
+  .gdi-col-name{padding-left:44px}
+  .gdi-size-gap,.gdi-col-size,.gdi-row-size{width:100px}
+  .gdi-col-acts,.gdi-row-acts{width:86px}
+  .gdi-row{min-height:56px;padding:8px 16px;background:transparent}
+  .gdi-row-icon{width:38px;height:38px;border-radius:11px;justify-content:center;margin-right:8px;font-size:18px;background:var(--gdi-surface-2);overflow:hidden}
+  .gdi-row-icon:has(.gdi-icon-folder){background:var(--zx-lock-soft)}
+  .gdi-row-name{font-size:15.5px;font-weight:600}
+  .gdi-row-size,.gdi-row-date{font-size:14px}
+  .gdi-row-acts{opacity:1}
+  .gdi-act-btn{min-width:38px;min-height:38px;justify-content:center;font-size:17px;border-radius:10px}
+  .gdi-row-check,#select-all-checkboxes{width:18px;height:18px;margin-right:12px;accent-color:var(--gdi-accent)}
+  #select-all-checkboxes{margin:0 4px 0 0}
+  .gdi-count-bar{font-size:14px;padding:11px 16px;background:transparent}
+  .gdi-empty{padding:64px 24px}.gdi-empty p{font-size:16px}
+  .gdi-btn{font-size:14.5px;font-weight:600;padding:10px 16px;min-height:40px}
+  .gdi-btn-primary{color:#fff}
+  [data-bs-theme="dark"] .gdi-btn-primary,[data-bs-theme="dark"] .gdi-btn-primary:hover{color:#0b1524}
+  .gdi-btn-ghost{color:var(--gdi-text);background:var(--gdi-surface-2)}
+  .gdi-file-header,.gdi-viewer-footer{background:transparent}
+  .gdi-file-header-name{font-size:18px;font-weight:700}
+  .gdi-file-header-meta{font-size:14px}
+  .gdi-dl-url-text{font-size:13px}
+  .gdi-search-header{font-size:22px;font-weight:700;padding:24px 0 8px}
+  .gdi-markdown{font-size:15.5px}
+  .modal-content{border-radius:var(--gdi-radius);overflow:hidden}
+  .modal-title{font-size:17px}
+  .gdi-footer{font-size:14px}
+
+  /* toolbar extras */
+  .zx-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+  .zx-chip,.zx-view button{border:1px solid var(--gdi-border);background:var(--gdi-surface-2);color:var(--gdi-text);font:600 14px var(--gdi-font);cursor:pointer;min-height:38px}
+  .zx-chip{padding:0 13px;border-radius:19px}
+  .zx-chip span{color:var(--gdi-text-muted);margin-left:5px;font-weight:500}
+  .zx-chip[aria-pressed="true"],.zx-view button[aria-pressed="true"]{background:var(--gdi-accent);border-color:var(--gdi-accent);color:#fff}
+  [data-bs-theme="dark"] .zx-chip[aria-pressed="true"],[data-bs-theme="dark"] .zx-view button[aria-pressed="true"]{color:#0b1524}
+  .zx-chip[aria-pressed="true"] span{color:inherit}
+  .zx-view{display:flex;margin-left:auto}
+  .zx-view button{width:42px;font-size:17px}
+  .zx-view button:first-child{border-radius:11px 0 0 11px}
+  .zx-view button:last-child{border-radius:0 11px 11px 0;border-left:0}
+  .zx-hide{display:none!important}
+  .zx-thumb{display:none}
+
+  /* grid view */
+  [data-view="grid"] .gdi-panel>.gdi-list-header{display:none}
+  [data-view="grid"] .gdi-panel>#list:not(:has(>.gdi-spinner-wrap:only-child)):not(:has(>.gdi-empty)){display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px}
+  [data-view="grid"] .gdi-panel>#list>.gdi-row{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:10px;gap:4px;border:1px solid var(--zx-edge);border-radius:15px;background:var(--gdi-surface-2)}
+  [data-view="grid"] .gdi-panel>#list>.gdi-row:hover{background:var(--gdi-row-hover);border-color:var(--gdi-accent)}
+  [data-view="grid"] #list>.gdi-row .gdi-row-icon{position:relative;width:100%;height:124px;margin:0 0 4px;font-size:46px}
+  [data-view="grid"] #list>.gdi-row .zx-thumb{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+  [data-view="grid"] #list>.gdi-row .zx-thumb.ready{opacity:1}
+  [data-view="grid"] #list>.gdi-row .gdi-row-name{flex:0 0 auto;padding:0 2px;white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  [data-view="grid"] #list>.gdi-row .gdi-row-name::after{display:none!important}
+  [data-view="grid"] #list>.gdi-row .gdi-row-size{display:block;width:auto;text-align:left;padding:0 2px}
+  [data-view="grid"] #list>.gdi-row .gdi-row-date{display:none}
+  [data-view="grid"] #list>.gdi-row .gdi-row-acts{width:100%;justify-content:flex-start;margin-top:auto}
+  [data-view="grid"] #list>.gdi-row .gdi-row-acts:empty{display:none}
+  [data-view="grid"] #list>.gdi-row .gdi-row-check{position:absolute;top:18px;left:18px;z-index:1;margin:0}
+
+  /* home */
+  .zx-hero{padding:36px 0 14px;max-width:720px}
+  .zx-hero p{font-size:18px;font-weight:600;margin:0 0 14px}
+  .zx-find{display:flex;background:var(--gdi-surface);border:1px solid var(--gdi-border);border-radius:16px;padding:6px;box-shadow:var(--zx-shadow)}
+  .zx-find:focus-within{border-color:var(--gdi-accent)}
+  .zx-find select,.zx-find input{border:0;background:transparent;color:var(--gdi-text);font:500 16px var(--gdi-font);min-height:46px;padding:0 12px;min-width:0}
+  .zx-find select{max-width:200px;font-weight:600;border-right:1px solid var(--gdi-border);border-radius:10px 0 0 10px;text-overflow:ellipsis}
+  .zx-find option{background:var(--gdi-surface);color:var(--gdi-text)}
+  .zx-find input{flex:1}
+  .zx-find .gdi-btn{font-size:16px;border-radius:11px;padding:0 20px}
+  .gdi-drives-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;padding:22px 0 56px}
+  .gdi-drive-card{align-items:flex-start;text-align:left;padding:22px;gap:14px;transition:transform .18s,border-color .18s}
+  .gdi-drive-card-icon{font-size:26px;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:var(--zx-lock-soft)}
+  .gdi-drive-card-name{font-size:17.5px;font-weight:700;line-height:1.3;flex:1}
+  .zx-badge{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:4px 11px;border-radius:20px;background:var(--zx-ok-soft);color:var(--zx-ok)}
+  .zx-badge.locked{background:var(--zx-lock-soft);color:var(--zx-lock)}
+
+  /* sign in and message pages */
+  .gdi-auth-wrap{background:transparent}
+  .gdi-login-card,.zx-message{border-radius:24px}
+  .gdi-login-title{font-size:25px;font-weight:800}
+  .gdi-login-subtitle{font-size:15.5px}
+  .gdi-field-label{font-size:14.5px;font-weight:600}
+  .gdi-field-input{font-size:16px;padding:12px 14px;border-radius:12px;background:var(--gdi-surface)}
+  .gdi-login-card .gdi-btn-primary{font-size:16px;min-height:48px}
+  .gdi-login-footer{font-size:13.5px}
+  .zx-message{max-width:460px;padding:40px 36px;text-align:center}
+  .zx-message>i{font-size:44px;color:var(--gdi-accent)}
+  .zx-message h1{font-size:26px;font-weight:800;margin:12px 0 8px}
+  .zx-message p{font-size:16px;color:var(--gdi-text-muted);word-break:break-word;margin:0 0 22px}
+
+  @media (max-width:768px){.gdi-col-acts,.gdi-row-acts{width:86px}}
+  @media (max-width:560px){
+    .gdi-nav-inner{padding:0 10px;gap:6px}
+    .gdi-nav .gdi-logo{font-size:0}
+    .gdi-nav-search{max-width:none;min-width:0;flex:1 1 0}
+    .gdi-search-btn{padding:0 10px}
+    .gdi-nav-actions{gap:0}
+    .gdi-nav .gdi-nav-sep{display:none}
+    .gdi-nav-btn{padding:6px}
+    .gdi-row{padding:8px 10px}
+    .gdi-row-name[data-size]:not([data-size=''])::after{font-size:13px}
+    .gdi-filter-input{max-width:none;order:1}
+    .zx-view{order:2}.zx-chips{order:3;flex-basis:100%}
+    [data-view="grid"] .gdi-panel>#list:not(:has(>.gdi-spinner-wrap:only-child)):not(:has(>.gdi-empty)){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+    .zx-hero{padding-top:24px}
+    .zx-find{flex-wrap:wrap}
+    .zx-find select{max-width:none;width:100%;border-right:0;border-bottom:1px solid var(--gdi-border);border-radius:10px 10px 0 0}
+    .gdi-drives-grid{grid-template-columns:1fr;gap:12px}
+    .gdi-login-card{padding:32px 22px 26px}
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;scroll-behavior:auto!important}.gdi-drive-card:hover{transform:none}}
+  </style>`;
+
+// List/grid switch, file type chips, image previews, drive badges and the "/"
+// shortcut. Re-runs whenever the hosted frontend changes the page.
+const ui_script = `<script>
+  (function() {
+    const root = document.documentElement;
+    const PREVIEW_LIMIT = 10 * 1024 * 1024; // previews load the original image
+    const TYPES = [['folder', 'Folders'], ['image', 'Images'], ['video', 'Videos'], ['audio', 'Audio'], ['doc', 'Documents'], ['archive', 'Archives'], ['other', 'Other']];
+    const DOCS = ['pdf', 'doc', 'md'];
+    let active = 'all';
+
+    function typeOf(row) {
+      const icon = row.querySelector('.gdi-row-icon i');
+      const m = icon && / gdi-icon-([a-z]+)/.exec(' ' + icon.className);
+      const t = m ? m[1] : 'other';
+      if (DOCS.includes(t)) return 'doc';
+      return TYPES.some(function(x) { return x[0] === t; }) ? t : 'other';
+    }
+    function button(label, html, pressed, onclick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', pressed);
+      b.innerHTML = html;
+      b.addEventListener('click', onclick);
+      return b;
+    }
+    function viewSwitch() {
+      const box = document.createElement('div');
+      box.className = 'zx-view';
+      [['list', 'List view', 'bi-list-ul'], ['grid', 'Grid view', 'bi-grid-fill']].forEach(function(v) {
+        box.appendChild(button(v[1], '<i class="bi ' + v[2] + '"></i>', root.getAttribute('data-view') === v[0], function() {
+          root.setAttribute('data-view', v[0]);
+          try { localStorage.setItem('gdi-view', v[0]); } catch (_) {}
+          box.replaceWith(viewSwitch());
+          previews();
+        }));
+      });
+      return box;
+    }
+    function previews() {
+      if (root.getAttribute('data-view') !== 'grid') return;
+      document.querySelectorAll('#list > .gdi-row[data-bytes]').forEach(function(row) {
+        const holder = row.querySelector('.gdi-row-icon');
+        if (row.hasAttribute('data-preview') || !holder || !holder.querySelector('.gdi-icon-image')) return;
+        row.setAttribute('data-preview', '');
+        const link = row.querySelector('a[href*="/download.aspx"], a.gdi-dl, a[download]');
+        const check = row.querySelector('.gdi-row-check');
+        const src = link ? link.href : check && check.value;
+        if (!src || Number(row.dataset.bytes) > PREVIEW_LIMIT) return;
+        const img = document.createElement('img');
+        img.className = 'zx-thumb';
+        img.loading = 'lazy';
+        img.alt = '';
+        img.onload = function() { img.classList.add('ready'); };
+        img.onerror = function() { img.remove(); };
+        img.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'inline=true';
+        holder.prepend(img);
+      });
+    }
+    function chips(toolbar, rows) {
+      const counts = {};
+      rows.forEach(function(r) { const t = typeOf(r); counts[t] = (counts[t] || 0) + 1; });
+      const present = TYPES.filter(function(t) { return counts[t[0]]; });
+      if (active !== 'all' && !counts[active]) active = 'all';
+      rows.forEach(function(r) { r.classList.toggle('zx-hide', active !== 'all' && typeOf(r) !== active); });
+      const key = active + JSON.stringify(counts);
+      let box = toolbar.querySelector('.zx-chips');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'zx-chips';
+        toolbar.insertBefore(box, toolbar.querySelector('.zx-view'));
+      }
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      box.textContent = '';
+      if (present.length < 2) return;
+      [['all', 'All', rows.length]].concat(present.map(function(t) { return [t[0], t[1], counts[t[0]]]; })).forEach(function(t) {
+        const b = button('Show ' + t[1].toLowerCase(), t[1] + '<span>' + t[2] + '</span>', active === t[0], function() {
+          active = t[0];
+          enhance();
+        });
+        b.className = 'zx-chip';
+        box.appendChild(b);
+      });
+    }
+    function badges() {
+      document.querySelectorAll('.gdi-drive-card').forEach(function(card, i) {
+        if (card.querySelector('.zx-badge')) return;
+        const locked = window.drive_locked && window.drive_locked[i];
+        const name = card.querySelector('.gdi-drive-card-name');
+        name.textContent = name.textContent.replace('\\u{1F513}', '').trim();
+        const badge = document.createElement('span');
+        badge.className = 'zx-badge' + (locked ? ' locked' : '');
+        badge.innerHTML = locked ? '<i class="bi bi-lock-fill"></i> Password needed' : '<i class="bi bi-unlock-fill"></i> Open to everyone';
+        card.appendChild(badge);
+      });
+    }
+    function enhance() {
+      badges();
+      const toolbar = document.querySelector('.gdi-toolbar');
+      const list = document.getElementById('list');
+      if (toolbar && list) {
+        if (!toolbar.querySelector('.zx-view')) toolbar.appendChild(viewSwitch());
+        chips(toolbar, list.querySelectorAll(':scope > .gdi-row'));
+      }
+      previews();
+    }
+    // "Select all" must not pick up files the type filter is hiding
+    document.addEventListener('change', function(e) {
+      if (e.target.id !== 'select-all-checkboxes') return;
+      setTimeout(function() {
+        document.querySelectorAll('.zx-hide .gdi-row-check').forEach(function(c) { c.checked = false; });
+      });
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+      const box = document.querySelector('.zx-find input, .gdi-search-input');
+      if (box) { e.preventDefault(); box.focus(); }
+    });
+    new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
+    enhance();
+  })();
+  </script>`;
 
 function htmlSafeJSON(obj) {
   return JSON.stringify(obj).replace(/<\//g, '<\\/');
@@ -415,6 +734,8 @@ function htmlSafeJSON(obj) {
 const clean_urls_script = `<script>
   (function() {
     function clean() {
+      // The hosted nav links the logo to the current drive; it should go home
+      document.querySelectorAll('.gdi-logo:not([href="/"])').forEach(function(a) { a.setAttribute('href', '/'); });
       document.querySelectorAll('a[href^="/"]').forEach(function(a) {
         const href = a.getAttribute('href');
         const next = href.replace(/^\\/(\\d+):(?=\\/)/, '/$1');
@@ -438,19 +759,84 @@ const clean_urls_script = `<script>
   })();
   </script>`;
 
+// player_config.player = 'movi': app.js renders an empty player box for an
+// unknown player, so wrap its file_video() and put movi-player in that box.
+// movi-player plays MKV / HEVC / AC-3 / embedded subtitles that <video> can't.
+const movi_script = `<script>
+  (function() {
+    if (typeof window.file_video !== 'function') return;
+    const original = window.file_video;
+    // Start downloading the player as soon as a ?a=view page opens, in
+    // parallel with the file lookup, instead of after it
+    let script = null;
+    function fetchPlayer() {
+      if (script || window.customElements.get('movi-player')) return;
+      script = document.createElement('script');
+      script.src = player_config.movi_src;
+      document.head.appendChild(script);
+    }
+    function load(cb) {
+      if (window.customElements.get('movi-player')) return cb();
+      fetchPlayer();
+      window.customElements.whenDefined('movi-player').then(cb);
+    }
+    if (new URLSearchParams(location.search).get('a') === 'view') fetchPlayer();
+    window.file_video = function(name, encoded_name, size, poster, url) {
+      original.apply(this, arguments);
+      const wrap = document.querySelector('.gdi-player-wrap');
+      if (!wrap || UI.disable_player) return;
+      load(function() {
+        const m = document.createElement('movi-player');
+        // No 'thumb': seek previews decode extra frames, which stutters HEVC in software
+        ['controls', 'playsinline', 'fastseek', 'doubletap', 'resume'].forEach(function(a) { m.setAttribute(a, ''); });
+        m.setAttribute('buffersize', '64'); // MB read ahead, fewer stalls on slow links
+        m.setAttribute('objectfit', 'contain');
+        m.setAttribute('theme', 'dark');
+        m.setAttribute('title', name);
+        m.setAttribute('resumekey', url);
+        if (poster) m.setAttribute('poster', poster);
+        // No hardware decoder for this codec: switch to software decoding by itself
+        m.addEventListener('errordisplay', function(e) {
+          if (e.detail && e.detail.canTrySoftware && !m.hasAttribute('sw')) {
+            m.setAttribute('sw', '');
+            m.src = url;
+          }
+        });
+        m.src = url;
+        wrap.innerHTML = '';
+        wrap.appendChild(m);
+        // Hide chapters: one continuous seek bar
+        if (m.shadowRoot) {
+          const st = document.createElement('style');
+          st.textContent = '.movi-progress-bar.movi-has-chapters{background:var(--movi-progress-bg)!important}' +
+            '.movi-progress-paint{mask-image:none!important;-webkit-mask-image:none!important}' +
+            '.movi-chapter-markers,.movi-chapter-segment,.movi-chapter-pill,.movi-seek-chapter-title{display:none!important}';
+          m.shadowRoot.appendChild(st);
+        }
+      });
+    };
+  })();
+  </script>
+  <style>
+  .gdi-viewer-body:has(>.gdi-player-wrap){padding:0}
+  .gdi-player-wrap{max-width:none;border-radius:0}
+  .gdi-player-wrap movi-player{display:block;width:100%;aspect-ratio:16/9;max-height:75vh;background:#000}
+  </style>`;
+
 function html(current_drive_order = 0, model = {}) {
   return `<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <title>${authConfig.siteName}</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="${uiConfig.favicon}">
-  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  ${theme_init}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <link rel="stylesheet" href="${css_file}">
+  ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
   window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
   window.MODEL = JSON.parse('${htmlSafeJSON(model)}');
@@ -460,7 +846,9 @@ function html(current_drive_order = 0, model = {}) {
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="${app_js_file}"></script>
+  ${player_config.player === 'movi' ? movi_script : ''}
   ${clean_urls_script}
+  ${ui_script}
   <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 </head>
 <body>
@@ -475,19 +863,21 @@ function html(current_drive_order = 0, model = {}) {
 }
 
 const homepage = `<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <title>${authConfig.siteName}</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="${uiConfig.favicon}">
-  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  ${theme_init}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <link rel="stylesheet" href="${css_file}">
+  ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
     window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
+    window.drive_locked = ${JSON.stringify(authConfig.roots.map(it => !!it.auth))};
     window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
@@ -498,13 +888,6 @@ const homepage = `<!DOCTYPE html>
       <a class="gdi-logo" href="/">
         ${uiConfig.logo_image ? `<img src="${uiConfig.logo_link_name}" alt="${uiConfig.company_name}" height="30">` : `<i class="bi bi-cloud-fill"></i> ${uiConfig.logo_link_name}`}
       </a>
-      <div class="gdi-nav-sep"></div>
-      <div class="gdi-nav-search">
-        <form class="gdi-search-form" method="get" action="/${authConfig.roots[0].slug || 0}/search">
-          <input class="gdi-search-input" name="q" type="search" placeholder="Search files..." required>
-          <button class="gdi-search-btn" type="submit"><i class="bi bi-search"></i></button>
-        </form>
-      </div>
       <div class="gdi-nav-actions">
         <button id="theme-toggle" class="gdi-nav-btn" onclick="toggleThemeHP()" title="Toggle theme">
           <i class="bi bi-moon-stars" id="theme-icon"></i>
@@ -514,9 +897,18 @@ const homepage = `<!DOCTYPE html>
     </div>
   </nav>
 
-  <div id="content" style="padding-top:54px;">
+  <div id="content">
     <div class="gdi-wrap">
-      <div class="gdi-drives-header">${authConfig.siteName}</div>
+      <header class="zx-hero">
+        <p>Pick a drive to browse, or search inside one.</p>
+        <form class="zx-find" method="get" action="/0/search" onsubmit="this.action='/'+document.getElementById('find-drive').value+'/search'">
+          <select id="find-drive" aria-label="Drive to search">
+            ${authConfig.roots.map((it, i) => `<option value="${i}">${it.name.replace('\u{1F513}', '').trim().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join('')}
+          </select>
+          <input name="q" type="search" placeholder="File or folder name" aria-label="File or folder name" required>
+          <button class="gdi-btn gdi-btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+        </form>
+      </header>
       <div id="list" class="gdi-drives-grid"></div>
       <div id="count" style="display:none;"></div>
     </div>
@@ -529,6 +921,7 @@ const homepage = `<!DOCTYPE html>
 
   <script src="${homepage_js_file}"></script>
   ${clean_urls_script}
+  ${ui_script}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script>
     function toggleThemeHP() {
@@ -540,7 +933,7 @@ const homepage = `<!DOCTYPE html>
       if (icon) icon.className = next === 'dark' ? 'bi bi-moon-stars' : 'bi bi-sun';
     }
     // Apply icon on load
-    (function(){ const t=localStorage.getItem('gdi-theme')||'dark'; const i=document.getElementById('theme-icon'); if(i) i.className = t==='dark'?'bi bi-moon-stars':'bi bi-sun'; })();
+    (function(){ const t=localStorage.getItem('gdi-theme')||'light'; const i=document.getElementById('theme-icon'); if(i) i.className = t==='dark'?'bi bi-moon-stars':'bi bi-sun'; })();
   </script>
 </body>
 </html>`;
@@ -552,10 +945,11 @@ const login_html = `<!DOCTYPE html>
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <link rel="icon" href="${uiConfig.favicon}">
-  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  ${theme_init}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <link rel="stylesheet" href="${css_file}">
+  ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
 </head>
 <body>
   <div class="gdi-auth-wrap">
@@ -651,123 +1045,36 @@ const login_html = `<!DOCTYPE html>
 </body></html>`;
 
 
-const not_found = `<!DOCTYPE html>
-<html lang=en>
-  <meta charset=utf-8>
-  <meta name=viewport content="initial-scale=1, minimum-scale=1, width=device-width">
-  <title>Error 404 (Not Found)!!1</title>
-  <style>
-  *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}* > body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#777;text-decoration:none}a img{border:0}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}#logo{background:url(//www.google.com/images/branding/googlelogo/1x/googlelogo_color_150x54dp.png) no-repeat;margin-left:-5px}@media only screen and (min-resolution:192dpi){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat 0% 0%/100% 100%;-moz-border-image:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) 0}}@media only screen and (-webkit-min-device-pixel-ratio:2){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat;-webkit-background-size:100% 100%}}#logo{display:inline-block;height:54px;width:150px}
-  </style>
-  <a href=//www.google.com/><span id=logo aria-label=Google></span></a>
-  <p><b>404.</b> <ins>That’s an error.</ins>
-  <p id="status"></p>
+function messagePage(icon, title, body) {
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <title>${title} \u2014 ${authConfig.siteName}</title>
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="${uiConfig.favicon}">
+  ${theme_init}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="${css_file}">
+  ${theme_css}
+</head>
+<body>
+  <div class="gdi-auth-wrap"><main class="zx-message">
+    <i class="bi ${icon}"></i>
+    <h1>${title}</h1>
+    ${body}
+  </main></div>
+</body></html>`;
+}
 
-  <script>
-  (function() {
-    var el = document.getElementById("status");
-    var code = document.createElement('code');
-    code.textContent = window.location.pathname;
-    el.appendChild(document.createTextNode('The requested URL '));
-    el.appendChild(code);
-    el.appendChild(document.createTextNode(' was not found on this server.  '));
-    var ins = document.createElement('ins');
-    ins.textContent = "That’s all we know.";
-    el.appendChild(ins);
-  })();
-  </script>`;
+const not_found = messagePage('bi-search', 'Page not found', `<p>Nothing exists at this address. The file may have been moved or renamed.</p>
+    <a class="gdi-btn gdi-btn-primary" href="/">See all drives</a>`);
 
-const asn_blocked = `<html>
-  <head>
-  <title>Access Denied</title>
-  <link href='https://fonts.googleapis.com/css?family=Lato:100' rel='stylesheet' type='text/css'>
-  <style>
-  body{
-    margin:0;
-    padding:0;
-    width:100%;
-    height:100%;
-    color:#b0bec5;
-    display:table;
-    font-weight:100;
-    font-family:Lato
-  }
-  .container{
-    text-align:center;
-    display:table-cell;
-    vertical-align:middle
-  }
-  .content{
-    text-align:center;
-    display:inline-block
-  }
-  .message{
-    font-size:80px;
-    margin-bottom:40px
-  }
-  a{
-    text-decoration:none;
-    color:#3498db
-  }
+const asn_blocked = messagePage('bi-shield-lock', 'Access denied', '<p>This site is not available from your network or region.</p>');
 
-  </style>
-  </head>
-  <body>
-  <div class="container">
-  <div class="content">
-  <div class="message">Access Denied</div>
-  </div>
-  </div>
-  </body>
-  </html>`;
-
-const directlink = `
-  <html>
-  <head>
-  <title>Direct Link - Access Denied</title>
-  <link href='https://fonts.googleapis.com/css?family=Lato:100' rel='stylesheet' type='text/css'>
-  <style>
-  body{
-    margin:0;
-    padding:0;
-    width:100%;
-    height:100%;
-    color:#b0bec5;
-    display:table;
-    font-weight:100;
-    font-family:Lato
-  }
-  .container{
-    text-align:center;
-    display:table-cell;
-    vertical-align:middle
-  }
-  .content{
-    text-align:center;
-    display:inline-block
-  }
-  .message{
-    font-size:80px;
-    margin-bottom:40px
-  }
-  a{
-    text-decoration:none;
-    color:#3498db
-  }
-
-  </style>
-  </head>
-  <body>
-  <div class="container">
-  <div class="content">
-  <div class="message">Access Denied</div>
-  <center><a href="/" id="goto-link"><button id="goto">Click Here to Proceed!</button></a></center>
-  <script>document.getElementById('goto-link').href=window.location.href;</script>
-  </div>
-  </div>
-  </body>
-  </html>
-  `;
+const directlink = messagePage('bi-link-45deg', 'Direct links are off', `<p>Continue to open this file from the site.</p>
+    <a class="gdi-btn gdi-btn-primary" id="goto-link" href="/">Continue</a>
+    <script>document.getElementById('goto-link').href = window.location.href;</script>`);
 
 // `root` is the index of the protected root being opened, if any.
 function login(root = null, status = 200) {
@@ -779,6 +1086,7 @@ function login(root = null, status = 200) {
     }
   });
 }
+
 
 // ===== src/drive.js =====
 /* ============================================================
@@ -1432,7 +1740,6 @@ async function download(id, range = '', inline, exportFmt = null) {
     });
   }
 }
-
 // ===== src/router.js =====
 /* ============================================================
    ROUTER
@@ -2147,9 +2454,10 @@ async function apiRequest(request, gd, user_ip) {
       const encryptedId = await encryptString(id);
       const encryptedDriveId = await encryptString(driveId);
 
+      // Clean direct link: /N/folder/file.ext (served by the path handler)
       let link = null;
       if (mimeType !== 'application/vnd.google-apps.folder') {
-        link = await generateLink(id, user_ip);
+        link = url.pathname + encodeURIComponent(fileWithoutId.name);
       }
 
       return {
@@ -2188,7 +2496,7 @@ async function apiRequest(request, gd, user_ip) {
 
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
-    const link = await generateLink(id, user_ip);
+    const link = url.pathname;
     const encryptedFile = {
       ...fileWithoutId,
       id: encryptedId,
