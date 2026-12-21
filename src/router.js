@@ -2,10 +2,9 @@
    ROUTER
    ------------------------------------------------------------
    Main request dispatcher and the JSON API handlers it calls
-   into. Fully replaced by every upstream update — you never
-   edit this file by hand.
+   into.
    ============================================================ */
-import { authConfig, blocked_region, blocked_asn, cdn_base, environment, gds, drive_list } from './config.js';
+import { authConfig, blocked_region, blocked_asn, cdn_base, environment, gds, drive_list, root_keys } from './config.js';
 import { html, login, homepage, not_found, asn_blocked, directlink } from './templates.js';
 import { checkintegrity, decodeJwtToken, decryptString, encryptString, genIntegrity } from './utils.js';
 import { download, generateLink, googleDrive, hasRootAccess, locateId } from './drive.js';
@@ -13,7 +12,6 @@ import { download, generateLink, googleDrive, hasRootAccess, locateId } from './
 
 
 
-// start handlerequest
 export async function handleRequest(request, event) {
   const region = request.headers.get('cf-ipcountry');
   const asn_servers = request.cf?.asn;
@@ -80,7 +78,6 @@ export async function handleRequest(request, event) {
     if (request.method === 'GET' && path === '/login') {
       return login();
     }
-    //console.log("Login Enabled")
     const needs_site_login = path == '/download.aspx' ? authConfig.disable_anonymous_download : authConfig.require_login_for_site;
     if (path == '/download.aspx' && !needs_site_login) {
       console.log("Anonymous Download");
@@ -131,7 +128,6 @@ export async function handleRequest(request, event) {
             headers: { 'Location': '/login?error=Hyperdrive+login_database+not+supported+in+service-worker+format.+See+README.' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
         } else { // local database
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username) {
@@ -147,7 +143,7 @@ export async function handleRequest(request, event) {
           response.headers.set('Refresh', '0; url=/login?error=Account+not+authorised');
           return response;
         }
-        const current_time = Date.now(); // this results in a timestamp of the number of milliseconds since epoch.
+        const current_time = Date.now();
         const session_time = current_time + 86400000 * authConfig.login_days;
         // kv_key is only defined when using KV database; use empty string for local/other DB modes
         const encryptedSession = `${await encryptString(username)}|${await encryptString(kv_key || '')}|${await encryptString(session_time.toString())}`;
@@ -187,10 +183,10 @@ export async function handleRequest(request, event) {
       if (rootField) {
         // Login page of one protected root: the pair must be valid for that root
         user_found = unlocked.includes(Number(rootField));
-        redirectTo = `/${Number(rootField)}/`;
+        redirectTo = `/${root_keys[Number(rootField)] || ''}/`.replace('//', '/');
       } else if (unlocked.length) {
         user_found = true;
-        if (unlocked.length === 1) redirectTo = `/${unlocked[0]}/`;
+        if (unlocked.length === 1) redirectTo = `/${root_keys[unlocked[0]]}/`;
       }
 
       // Fallback to global login/database if per-root auth not used or failed
@@ -208,7 +204,6 @@ export async function handleRequest(request, event) {
             status: 501, headers: { 'Content-Type': 'application/json; charset=utf-8' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
         } else { // local database
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username && authConfig.users_list[i].password == password) {
@@ -325,7 +320,6 @@ export async function handleRequest(request, event) {
             headers: { 'Location': '/login?error=Hyperdrive+login_database+not+supported+in+service-worker+format.+See+README.' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
         } else { // local database
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username) {
@@ -374,7 +368,7 @@ export async function handleRequest(request, event) {
     return new Response('', {
       status: 302,
       headers: {
-        'Location': `${url.origin}/0/`
+        'Location': `${url.origin}/`
       }
     });
   }
@@ -529,19 +523,17 @@ export async function handleRequest(request, event) {
   const seg = path.split('/')[1] || '';
   const m = /^([A-Za-z0-9_-]+)(?::([a-zA-Z0-9]*))?$/.exec(seg);
   if (!m) return redirectToIndexPage();
-  const order = /^\d+$/.test(m[1]) ? Number(m[1]) : gds.findIndex(g => g.root.slug === m[1]);
-  if (!(order >= 0 && order < gds.length)) return redirectToIndexPage();
-  gd = gds[order];
-  // Pages and files live at /N/path (slugs redirect there). The colon form is
-  // only for the hosted frontend's API calls, /N:command.
+  const notFound = () => new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
   let command = m[2] || '';
   const rest = path.slice(seg.length + 1);
-  const is_api_call = command && m[1] === String(order) && (request.method === 'POST' || command !== 'search');
-  if (seg.includes(':') && !is_api_call) {
-    return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
-  }
-  if (!command && (seg !== String(order) || !rest)) {
-    return Response.redirect(url.origin + `/${order}${rest || '/'}` + url.search, request.method === 'POST' ? 307 : 302);
+  // Pages and files live only at /slug/path. The hosted frontend's API calls
+  // use /N:command, so the number form is accepted for those alone.
+  const order = command ? (/^\d+$/.test(m[1]) ? Number(m[1]) : root_keys.indexOf(m[1])) : root_keys.indexOf(m[1]);
+  if (!(order >= 0 && order < gds.length)) return notFound();
+  gd = gds[order];
+  if (seg.includes(':') && !(command && (request.method === 'POST' || command !== 'search'))) return notFound();
+  if (!command && !rest) {
+    return Response.redirect(url.origin + `/${root_keys[order]}/` + url.search, request.method === 'POST' ? 307 : 302);
   }
   if (!command && rest === '/search' && request.method !== 'POST' && url.searchParams.has('q')) command = 'search';
   const rootAuthResponse = !command && isOpenDirectLink(request, url, gd) ? null : await gd.accessDenied(request);
@@ -638,7 +630,6 @@ export async function handleRequest(request, event) {
 
 
 
-  //path = path.replace(gd.url_path_prefix, '') || '/';
   if (request.method == 'POST') {
     return apiRequest(request, gd, user_ip);
   }
@@ -654,11 +645,6 @@ export async function handleRequest(request, event) {
       }
     });
   } else {
-    /*if (path.split('/').pop().toLowerCase() == ".password") {
-      return  new Response("", {
-        status: 404
-      });
-    }*/
     console.log(path);
     const file = await gd.get_single_file(path.replace(gd.url_path_prefix, ''));
     console.log(file);
@@ -697,7 +683,6 @@ export async function apiRequest(request, gd, user_ip) {
 
     if (authConfig['enable_password_file_verify']) {
       const password = await gd.password(path);
-      // console.log("dir password", password);
       if (password && password.replace("\n", "") !== requestData.password) {
         const html = `Y29kZWlzcHJvdGVjdGVk=0Xfi4icvJnclBCZy92dzNXYwJCI6ISZnF2czVWbiwSMwQDI6ISZk92YisHI6IicvJnclJyeYmFzZTY0aXNleGNsdWRlZA==`;
         return new Response(html, option);
@@ -779,7 +764,6 @@ export async function apiRequest(request, gd, user_ip) {
   }
 }
 
-// deal with search
 export async function handleSearch(request, gd, user_ip = '') {
   const option = {
     status: 200,
@@ -854,7 +838,7 @@ export async function handleId2Path(request) {
     const id = await decryptString(data.id);
     const { found, denied } = await authorizeId(request, id);
     if (denied) return denied;
-    const jsonpath = JSON.stringify({ path: '/' + found.order + found.path });
+    const jsonpath = JSON.stringify({ path: '/' + root_keys[found.order] + found.path });
     console.log(jsonpath);
     return new Response(jsonpath, option);
   } catch (error) {
@@ -917,5 +901,5 @@ async function redirectToId(request, url, id) {
   const { found, denied } = await authorizeId(request, id);
   if (denied) return denied;
   const suffix = url.searchParams.get('view') === 'true' ? '?a=view' : '';
-  return Response.redirect(url.origin + '/' + found.order + found.path + suffix, 302);
+  return Response.redirect(url.origin + '/' + root_keys[found.order] + found.path + suffix, 302);
 }

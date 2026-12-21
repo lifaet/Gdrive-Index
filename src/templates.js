@@ -1,11 +1,9 @@
 /* ============================================================
    TEMPLATES
    ------------------------------------------------------------
-   Every page-building HTML template. This file is yours —
-   updates never overwrite it automatically, only warn if
-   upstream's version has changed shape.
+   Every page-building HTML template.
    ============================================================ */
-import { app_js_file, css_file, homepage_js_file, authConfig, player_config, uiConfig } from './config.js';
+import { app_js_file, css_file, homepage_js_file, authConfig, player_config, uiConfig, root_keys } from './config.js';
 
 /* ---------- THEME: the glass look and the extra UI features ----------
    Sits on top of the hosted gdi.min.css / app.min.js. Change colours here. */
@@ -109,6 +107,9 @@ const theme_css = `
   .modal-content{border-radius:var(--gdi-radius);overflow:hidden}
   .modal-title{font-size:17px}
   .gdi-footer{font-size:14px}
+  .zx-credit{text-align:center;font-weight:600}
+  .zx-credit a{color:#71c55d!important;font-weight:600}
+  .zx-credit a span{color:var(--gdi-text)}
 
   /* toolbar extras */
   .zx-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
@@ -197,6 +198,9 @@ const theme_css = `
 
 // List/grid switch, file type chips, image previews, drive badges and the "/"
 // shortcut. Re-runs whenever the hosted frontend changes the page.
+// Site footer: one line, used on every page. {Y} becomes the current year.
+const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintenance by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
+
 const ui_script = `<script>
   (function() {
     const root = document.documentElement;
@@ -315,8 +319,14 @@ const ui_script = `<script>
       const box = document.querySelector('.zx-find input, .gdi-search-input');
       if (box) { e.preventDefault(); box.focus(); }
     });
-    new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
+    function footer() {
+      const f = document.querySelector('.gdi-footer');
+      if (!f || f.querySelector('.zx-credit')) return;
+      f.innerHTML = ${JSON.stringify(footer_html)}.replace('{Y}', new Date().getFullYear());
+    }
+    new MutationObserver(function() { enhance(); footer(); }).observe(document.documentElement, { childList: true, subtree: true });
     enhance();
+    footer();
   })();
   </script>`;
 
@@ -324,31 +334,36 @@ export function htmlSafeJSON(obj) {
   return JSON.stringify(obj).replace(/<\//g, '<\\/');
 }
 
-// The hosted frontend builds /N:/ links. Rewrite them to the clean /N/ form as
-// they are added to the page, and show drive names in breadcrumbs.
+// The hosted frontend builds /N:/ links. Rewrite them to /slug/ (each root's
+// slug from config) as they are added to the page, and show drive names in
+// breadcrumbs.
 const clean_urls_script = `<script>
   (function() {
+    const keys = window.drive_keys || [];
+    function toKey(n) { return keys[n] || n; }
     function clean() {
       // The hosted nav links the logo to the current drive; it should go home
       document.querySelectorAll('.gdi-logo:not([href="/"])').forEach(function(a) { a.setAttribute('href', '/'); });
       document.querySelectorAll('a[href^="/"]').forEach(function(a) {
         const href = a.getAttribute('href');
-        const next = href.replace(/^\\/(\\d+):(?=\\/)/, '/$1');
+        const next = href.replace(/^\\/(\\d+):?(?=\\/|$)/, function(_, n) { return '/' + toKey(n); });
         if (next !== href) a.setAttribute('href', next);
       });
       document.querySelectorAll('form[action$=":search"]').forEach(function(f) {
-        f.setAttribute('action', f.getAttribute('action').replace(/:search$/, '/search'));
+        f.setAttribute('action', f.getAttribute('action').replace(/^\\/(\\d+):search$/, function(_, n) { return '/' + toKey(n) + '/search'; }));
       });
-      document.querySelectorAll('.gdi-bc a').forEach(function(a) {
-        const m = /^\\/(\\d+)\\/$/.exec(a.getAttribute('href'));
-        const name = m && window.drive_names[m[1]];
-        if (name && a.textContent === m[1]) { a.textContent = name; a.title = name; }
+      document.querySelectorAll('.gdi-bc a, .gdi-bc-cur').forEach(function(a) {
+        const i = keys.indexOf(a.textContent);
+        const name = i >= 0 && window.drive_names[i];
+        if (name) { a.textContent = name.length > 20 ? name.slice(0, 16) + '\u2026' : name; a.title = name; }
       });
     }
     new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
     if (typeof window.title === 'function') {
       const setTitle = window.title;
-      window.title = function(path) { return setTitle(path.replace(/^\\/(\\d+)(?=\\/)/, '/$1:')); };
+      window.title = function(path) {
+        return setTitle(path.replace(/^\\/([^\\/]+)(?=\\/)/, function(_, k) { const i = keys.indexOf(k); return '/' + (i >= 0 ? i : k) + ':'; }));
+      };
     }
     clean();
   })();
@@ -434,6 +449,7 @@ export function html(current_drive_order = 0, model = {}) {
   ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
   window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
+  window.drive_keys = JSON.parse('${htmlSafeJSON(root_keys)}');
   window.MODEL = JSON.parse('${htmlSafeJSON(model)}');
   window.current_drive_order = ${current_drive_order};
   window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
@@ -472,6 +488,7 @@ export const homepage = `<!DOCTYPE html>
   ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
     window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
+  window.drive_keys = JSON.parse('${htmlSafeJSON(root_keys)}');
     window.drive_locked = ${JSON.stringify(authConfig.roots.map(it => !!it.auth))};
     window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
   </script>
@@ -510,8 +527,7 @@ export const homepage = `<!DOCTYPE html>
   </div>
 
   <footer class="gdi-footer"${uiConfig.hide_footer ? ' style="display:none;"' : ''}>
-    ${uiConfig.credit ? `<span>Redesigned by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a></span> &middot; ` : ''}
-    <span>&copy; ${uiConfig.copyright_year} <a href="${uiConfig.company_link}" target="_blank">${uiConfig.company_name}</a></span>
+    ${footer_html.replace('{Y}', new Date().getFullYear())}
   </footer>
 
   <script src="${homepage_js_file}"></script>

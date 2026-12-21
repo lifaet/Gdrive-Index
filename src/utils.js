@@ -4,8 +4,6 @@
    Generic helpers and constant objects: search-string cleanup,
    Drive/JWT constants, session+link crypto (AES-CBC + HMAC),
    query string building, sleep/retry backoff, JWT decoding.
-   Fully replaced by every upstream update — you never edit
-   this file by hand.
    ============================================================ */
 import { crypto_base_key, hmac_base_key } from './config.js';
 
@@ -175,7 +173,6 @@ export async function checkintegrity(expectedHex, actualHex) {
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
-// end handlerequest
 
 export function enQuery(data) {
   const ret = [];

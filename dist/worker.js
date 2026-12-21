@@ -1,56 +1,37 @@
-// GENERATED from src/ - edit src/ and regenerate, not this file.
-// Paste into a Cloudflare Worker that uses Service Worker syntax.
-// Required secrets: CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, CRYPTO_BASE_KEY, HMAC_BASE_KEY
-
-// ===== src/config.js =====
-// Software: GDI-JS
-// Version: 2.5.9
-// Author: Parveen Bhadoo
-// Website: https://gdi.js.org
-
-// add multiple serviceaccounts as {}, {}, {}, random account will be selected by each time app is opened.
-
-const environment = 'production'; // This Variable Decides the environment of the app. 'production' or 'development' or 'local'
-
+const environment = 'production';
 const serviceaccounts = [];
-const randomserviceaccount = serviceaccounts[Math.floor(Math.random() * serviceaccounts.length)]; // DO NOT TOUCH THIS
-const domains_for_dl = ['']; // add multiple cloudflare addresses to balance the load on download/stream servers, eg. ['https://testing.fetchgoogleapi.workers.dev', 'https://testing2.fetchgoogleapi2.workers.dev']
-const domain_for_dl = domains_for_dl[Math.floor(Math.random() * domains_for_dl.length)]; // DO NOT TOUCH THIS
-const blocked_region = ['']; // add regional codes seperated by comma, eg. ['IN', 'US', 'PK']
-const blocked_asn = []; // add ASN numbers from http://www.bgplookingglass.com/list-of-autonomous-system-numbers, eg. [16509, 12345]
-const CDN_VERSION = '2.5.9'; // auto-updated by npm run build
+const randomserviceaccount = serviceaccounts[Math.floor(Math.random() * serviceaccounts.length)];
+const domains_for_dl = [''];
+const domain_for_dl = domains_for_dl[Math.floor(Math.random() * domains_for_dl.length)];
+const blocked_region = [''];
+const blocked_asn = [];
+const CDN_VERSION = '2.5.9';
 const authConfig = {
-  "siteName": "CDN-ZIM", // Website name
-  "client_id": CLIENT_ID, // set as a Cloudflare Secret — wrangler secret put CLIENT_ID
-  "client_secret": CLIENT_SECRET, // set as a Cloudflare Secret — wrangler secret put CLIENT_SECRET
-  "refresh_token": REFRESH_TOKEN, // set as a Cloudflare Secret — wrangler secret put REFRESH_TOKEN
-  "service_account": false, // true if you're using Service Account instead of user account
-  "service_account_json": randomserviceaccount, // don't touch this one
+  "siteName": "CDN",
+  "client_id": CLIENT_ID,
+  "client_secret": CLIENT_SECRET,
+  "refresh_token": REFRESH_TOKEN,
+  "service_account": false,
+  "service_account_json": randomserviceaccount,
   "files_list_page_size": 100,
   "search_result_list_page_size": 100,
   "enable_cors_file_down": false,
-  "enable_password_file_verify": true, // support for .password file not working right now
-  "direct_link_protection": false, // protects direct links with Display UI
-  "disable_anonymous_download": false, // disables direct links without session
-  "file_link_expiry": 30, // expire file link in set number of days
-  // "search_all_drives": true, // search all of your drives instead of current drive if set to true
-  // ACCESS RULES: the home page and every root WITHOUT "auth" are public.
-  // A root WITH "auth" asks for one of the usernames/passwords listed there.
-  // "protect_file_link": false on such a root lets anyone open a direct file link
-  // (/5/folder/photo.jpg) without a password; browsing and search stay locked.
-  "enable_login": true, // must stay true for roots with "auth" to be unlockable
-  "require_login_for_site": false, // true = also require a login for the home page and public roots
-  "enable_signup": false, // set to true if you want to add signup system
-  "enable_social_login": false, // set to true if you want to add social login system
-  "google_client_id_for_login": "", // Google Client ID for Login
-  "google_client_secret_for_login": "", // Google Client Secret for Login
-  "redirect_domain": "http://localhost:8787", // Domain for login redirect eg. https://example.com
-  "login_database": "Local", // "Local" | "KV" | "D1" | "Hyperdrive"
-  "login_days": 30, // days to keep logged in
-  "enable_ip_lock": false, // set to true if you want to lock user downloads to user IP
-  "single_session": false, // set to true if you want to allow only one session per user
-  "ip_changed_action": false, // set to true if you want to logout user if IP changed
-  "cors_domain": "*", 
+  "enable_password_file_verify": true,
+  "direct_link_protection": false,
+  "disable_anonymous_download": false,
+  "file_link_expiry": 30,
+  "enable_login": true,
+  "require_login_for_site": false,
+  "enable_social_login": false,
+  "google_client_id_for_login": "",
+  "google_client_secret_for_login": "",
+  "redirect_domain": "http://localhost:8787",
+  "login_database": "Local",
+  "login_days": 30,
+  "enable_ip_lock": false,
+  "single_session": false,
+  "ip_changed_action": false,
+  "cors_domain": "*",
   "users_list": [
     {
       "username": "superadmin",
@@ -65,7 +46,7 @@ const authConfig = {
       "protect_file_link": false,
     },{
       "id": "1iKxeBPAh_2gvs9MJd830RvRPbwCSrtLc",
-      "name": "BSc-ENG-CSE-RMU-Materials 🔓",
+      "name": "BSc-CSE-RM-Materials 🔓",
       "slug": "bsc",
       "protect_file_link": false,
     }, {
@@ -73,114 +54,83 @@ const authConfig = {
       "name": "Personal Documents",
       "slug": "personal",
       "protect_file_link": true,
-      "auth": { "Zim": "Z1m01834@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
+      "auth": { "Zim": "Z1m01834@", "superadmin": "sUp3r@dM1n" }
     }, {
       "id": "0AOWC3BqPtKeTUk9PVA",
-      "name": "Temp Directory",
+      "name": "Temp Dir",
       "slug": "temp",
-      "protect_file_link": true,
-      "auth": { "moviesbayx": "moviesbayx", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
+      "protect_file_link": false,
+      "auth": { "moviesbayx": "moviesbayx", "superadmin": "sUp3r@dM1n" }
     }, {
       "id": "13rXLVBGyMUKqsNnjfbNhaQfYet39FF1P",
       "name": "Quick Share 🔓",
       "slug": "quickshare",
       "protect_file_link": false
-      //"auth": { "moviesbayx": "moviesbayx" } /* Remove double slash before "auth" to activate id password protection */
     }, {
       "id": "17sHPHmFEz9ZhZh1kCgkuf5AQgeqRcXeF",
-      "name": "DB",
+      "name": "DataBase",
       "slug": "db",
       "protect_file_link": false,
-      "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
+      "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" }
     }, {
       "id": "1nW5QXMZIz1zv4t_5c2hNnge3K_Op7AVz",
-      "name": "AZAD",
+      "name": "Azad",
       "slug": "azad",
       "protect_file_link": false,
-      "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
+      "auth": { "Azad": "Azad!123@", "superadmin": "sUp3r@dM1n" }
     }, {
       "id": "19K7ebKvROrn8xbegNmz4JgBNcMuqTlYa",
-      "name": "Mirror",
-      "slug": "Mirror",
+      "name": "MirrorBot",
+      "slug": "mirror",
       "protect_file_link": false,
-      // "auth": { "Zim": "Z1m01834@@", "superadmin": "sUp3r@dM1n" } /* Remove double slash before "auth" to activate id password protection */
     }
   ]
 };
-const crypto_base_key = CRYPTO_BASE_KEY; // set as a Cloudflare Secret — wrangler secret put CRYPTO_BASE_KEY
-const hmac_base_key = HMAC_BASE_KEY; // set as a Cloudflare Secret — wrangler secret put HMAC_BASE_KEY
-
-// Google Workspace mimeType → export format table
+const crypto_base_key = CRYPTO_BASE_KEY;
+const hmac_base_key = HMAC_BASE_KEY;
 const GDOC_EXPORT_FORMATS = {
   'application/vnd.google-apps.document':     { name: 'Google Doc',    formats: [{ label: 'PDF',  mime: 'application/pdf', ext: 'pdf' }, { label: 'DOCX', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: 'docx' }, { label: 'TXT', mime: 'text/plain', ext: 'txt' }] },
   'application/vnd.google-apps.spreadsheet':  { name: 'Google Sheet',  formats: [{ label: 'PDF',  mime: 'application/pdf', ext: 'pdf' }, { label: 'XLSX', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',           ext: 'xlsx' }, { label: 'CSV', mime: 'text/csv', ext: 'csv' }] },
   'application/vnd.google-apps.presentation': { name: 'Google Slides', formats: [{ label: 'PDF',  mime: 'application/pdf', ext: 'pdf' }, { label: 'PPTX', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',   ext: 'pptx' }] },
 };
 const uiConfig = {
-  "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": CDN_VERSION, // auto-updated by build script — get latest code using generator at https://bdi-generator.hashhackers.com
-  "debug_mode": false, // set to true to show a debug panel in the footer with API requests, errors, and page info
-  // If you're using Image then set to true, If you want text then set it to false
-  "logo_image": false, // true if you're using image link in next option.
-  "logo_height": "", // only if logo_image is true
-  "logo_width": "100px", // only if logo_image is true
+  "version": CDN_VERSION,
+  "debug_mode": false,
+  "logo_image": false,
   "favicon": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/favicon.ico',
-  // if logo is true then link otherwise just text for name
   "logo_link_name": authConfig.siteName,
-  "fixed_header": true, // If you want the footer to be flexible or fixed.
-  "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
-  "nav_link_1": "Home", // change navigation link name
-  "nav_link_3": "Current Path", // change navigation link name
-  "nav_link_4": "Contact", // change navigation link name
-  "fixed_footer": false, // If you want the footer to be flexible or fixed.
-  "hide_footer": true, // hides the footer from site entirely.
-  "header_style_class": "navbar-dark bg-primary", // navbar-dark bg-primary || navbar-dark bg-dark || navbar-light bg-light
-  "footer_style_class": "bg-primary", // bg-primary || bg-dark || bg-light
-  "css_a_tag_color": "white", // Color Name or Hex Code eg. #ffffff
-  "css_p_tag_color": "white", // Color Name or Hex Code eg. #ffffff
-  "folder_text_color": "white", // Color Name or Hex Code eg. #ffffff
-  "loading_spinner_class": "text-light", // https://getbootstrap.com/docs/5.0/components/spinners/#colors
-  "search_button_class": "btn btn-danger", // https://getbootstrap.com/docs/5.0/components/buttons/#examples
-  "path_nav_alert_class": "alert alert-primary", // https://getbootstrap.com/docs/4.0/components/alerts/#examples
-  "file_view_alert_class": "alert alert-danger", // https://getbootstrap.com/docs/4.0/components/alerts/#examples
-  "file_count_alert_class": "alert alert-secondary", // https://getbootstrap.com/docs/4.0/components/alerts/#examples
-  "contact_link": "https://telegram.dog/Telegram", // Link to Contact Button on Menu
-  "copyright_year": new Date().getFullYear(), // auto-detected current year
-  "company_name": "The Bay Index", // Name next to copyright
-  "company_link": "https://telegram.dog/Telegram", // link of copyright name
-  "credit": true, // Set this to true to give us credit
-  "display_size": true, // Set this to false to hide display file size
-  "display_time": false, // Set this to false to hide display modified time for folder and files
-  "display_download": true, // Set this to false to hide download icon for folder and files on main index
-  "disable_player": false, // Set this to true to hide audio and video players
-  "disable_video_download": false, // Remove Download, Copy Button on Videos
-  "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
-  "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/poster.jpg', // Video poster URL or see Readme to how to load from Drive
-  "audioposter": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/music.jpg', // Video poster URL or see Readme to how to load from Drive
-  "disable_audio_download": false, // Set this to true to hide download button on audio player
-  "render_head_md": true, // Render Head.md
-  "render_readme_md": true, // Render Readme.md
-  "unauthorized_owner_link": "https://telegram.dog/Telegram", // Unauthorized Error Page Link to Owner
-  "unauthorized_owner_email": "abuse@telegram.org", // Unauthorized Error Page Owner Email
-  "downloaddomain": domain_for_dl, // Ignore this and set domains at top of this page after service accounts.
-  "show_logout_button": authConfig.enable_login ? true : false, // set to true if you want to add logout button
-  "show_quota": false, // Set to true to display storage quota usage bar (requires Drive API about.get scope)
+  "fixed_footer": false,
+  "hide_footer": false,
+  "copyright_year": '2026',
+  "company_name": "CDN",
+  "company_link": "https://lifaet.github.io",
+  "credit": false,
+  "display_size": true,
+  "display_time": false,
+  "display_download": true,
+  "disable_player": false,
+  "disable_video_download": false,
+  "allow_selecting_files": true,
+  "second_domain_for_dl": false,
+  "poster": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/poster.jpg',
+  "audioposter": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/music.jpg',
+  "disable_audio_download": false,
+  "render_head_md": true,
+  "render_readme_md": true,
+  "downloaddomain": domain_for_dl,
+  "show_logout_button": authConfig.enable_login ? true : false,
+  "show_quota": false,
 };
-
 const player_config = {
-  "player": "movi", // movi || videojs || plyr || dplayer || jwplayer
-  "videojs_version": "8.12.0", // Change videojs version in future when needed.
+  "player": "movi",
+  "videojs_version": "8.12.0",
   "plyr_io_version": "3.7.8",
-  "jwplayer_version": "8.16.2",
-  "movi_src": "https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.global.js" // movi-player: plays MKV / HEVC / AC-3 in the browser
+  "movi_src": "https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.global.js"
 };
-
-// DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
 const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
+const root_keys = authConfig.roots.map((r, i) => (r.slug && /^[A-Za-z0-9_-]+$/.test(r.slug) && !/^\d+$/.test(r.slug) ? r.slug : String(i)));
 const cdn_base = 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION;
-const dev_mode = environment !== 'production';
 let app_js_file;
 if (environment === 'local') {
   app_js_file = 'http://127.0.0.1:5500/src/app.js';
@@ -189,23 +139,6 @@ if (environment === 'local') {
 }
 const css_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/gdi.css' : cdn_base + '/assets/gdi.min.css';
 const homepage_js_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/homepage.js' : cdn_base + '/assets/homepage.min.js';
-
-// Safely embed any object as JSON inside a <script> tag.
-// JSON.stringify alone does not escape "</script>", which allows an attacker
-// to break out of the script block by including it in a user-controlled value.
-
-// ===== src/utils.js =====
-/* ============================================================
-   UTILS
-   ------------------------------------------------------------
-   Generic helpers and constant objects: search-string cleanup,
-   Drive/JWT constants, session+link crypto (AES-CBC + HMAC),
-   query string building, sleep/retry backoff, JWT decoding.
-   Fully replaced by every upstream update — you never edit
-   this file by hand.
-   ============================================================ */
-
-
 
 const SearchFunction = {
   formatSearchKeyword: function(keyword) {
@@ -216,9 +149,7 @@ const SearchFunction = {
       .replace(/[,，|(){}]/g, space)
       .trim();
   }
-
 };
-
 const DriveFixedTerms = new(class {
   default_file_fields = 'parents,id,name,mimeType,modifiedTime,createdTime,fileExtension,size';
   gd_root_type = {
@@ -227,8 +158,6 @@ const DriveFixedTerms = new(class {
   };
   folder_mime_type = 'application/vnd.google-apps.folder';
 })();
-
-// Token Generation for Service Accounts
 const JSONWebToken = {
   header: {
     alg: 'RS256',
@@ -290,9 +219,6 @@ const JSONWebToken = {
     }
   }
 };
-
-// web crypto functions
-// v2.4.0+: random IV prepended to ciphertext (16 bytes IV || ciphertext → base64)
 async function encryptString(string) {
   const iv = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey(
@@ -313,7 +239,6 @@ async function encryptString(string) {
   combined.set(encryptedBytes, iv.length);
   return btoa(Array.from(combined, b => String.fromCharCode(b)).join(""));
 }
-
 async function decryptString(encryptedString) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -323,14 +248,11 @@ async function decryptString(encryptedString) {
     ["decrypt"]
   );
   const combined = Uint8Array.from(atob(encryptedString), c => c.charCodeAt(0));
-
   const iv = combined.slice(0, 16);
   const ciphertext = combined.slice(16);
   const decryptedData = await crypto.subtle.decrypt({ name: "AES-CBC", iv }, key, ciphertext);
   return new TextDecoder().decode(decryptedData);
 }
-
-// Web Crypto Integrity Generate API
 async function genIntegrity(data, key = hmac_base_key) {
   const encoder = new TextEncoder();
   const dataBuffer = encoder.encode(data);
@@ -344,21 +266,14 @@ async function genIntegrity(data, key = hmac_base_key) {
       ['sign']
   );
   const hmacBuffer = await crypto.subtle.sign('HMAC', hmacKey, dataBuffer);
-
-  // Convert the HMAC buffer to hexadecimal string
   const hmacArray = Array.from(new Uint8Array(hmacBuffer));
   const hmacHex = hmacArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
-
   return hmacHex;
 }
-
 async function checkintegrity(expectedHex, actualHex) {
-  // Constant-time comparison via HMAC verify to prevent timing attacks
   if (typeof expectedHex !== 'string' || typeof actualHex !== 'string') return false;
   if (expectedHex.length !== actualHex.length) return false;
   const enc = new TextEncoder();
-  // Re-sign actualHex and compare against expectedHex using crypto.subtle
-  // as a constant-time equal-length byte comparison
   const keyMaterial = await crypto.subtle.importKey(
     'raw', enc.encode(hmac_base_key),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
@@ -371,8 +286,6 @@ async function checkintegrity(expectedHex, actualHex) {
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
-// end handlerequest
-
 function enQuery(data) {
   const ret = [];
   for (const d in data) {
@@ -380,41 +293,24 @@ function enQuery(data) {
   }
   return ret.join('&');
 }
-
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
-
-
 function trimChar(str, char) {
   if (char) {
     return str.replace(new RegExp('^\\' + char + '+|\\' + char + '+$', 'g'), '');
   }
   return str.trim();
 }
-
-
 function decodeJwtToken(token) {
   const base64Url = token.split('.')[1];
   const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
   const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
     return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
   }).join(''));
-
   return JSON.parse(jsonPayload);
 }
-// ===== src/templates.js =====
-/* ============================================================
-   TEMPLATES
-   ------------------------------------------------------------
-   Every page-building HTML template. This file is yours —
-   updates never overwrite it automatically, only warn if
-   upstream's version has changed shape.
-   ============================================================ */
 
-/* ---------- THEME: the glass look and the extra UI features ----------
-   Sits on top of the hosted gdi.min.css / app.min.js. Change colours here. */
-// Runs in <head>, before first paint. Light unless the visitor chose otherwise.
 const theme_init = `<script>
   try {
     if (!localStorage.getItem('gdi-theme')) localStorage.setItem('gdi-theme', 'light');
@@ -422,7 +318,6 @@ const theme_init = `<script>
     document.documentElement.setAttribute('data-view', localStorage.getItem('gdi-view') || 'list');
   } catch (_) { document.documentElement.setAttribute('data-bs-theme', 'light'); }
   </script>`;
-
 const theme_css = `
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
@@ -456,11 +351,9 @@ const theme_css = `
   body{font-size:15px;background:var(--gdi-bg);-webkit-font-smoothing:antialiased}
   body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--zx-glow);pointer-events:none}
   :focus-visible{outline:2px solid var(--gdi-accent)!important;outline-offset:2px}
-
   .gdi-panel,.gdi-viewer-card,.gdi-login-card,.gdi-drive-card,.gdi-select-bar,.zx-message{
     background:var(--zx-glass);border:1px solid var(--zx-edge);box-shadow:var(--zx-shadow);
     -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
-
   .gdi-nav{height:62px;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
   #content{padding-top:62px!important}
   .gdi-logo{font-size:18px;font-weight:800}
@@ -473,7 +366,6 @@ const theme_css = `
   .gdi-search-btn,[data-bs-theme="dark"] .gdi-search-btn{color:var(--gdi-text-muted);font-size:15px}
   .gdi-nav .dropdown-menu,.dropdown-menu{background:var(--gdi-surface);border:1px solid var(--gdi-border);border-radius:14px;padding:6px;box-shadow:var(--zx-shadow)}
   .gdi-nav .dropdown-item,.dropdown-item{font-size:14.5px;padding:10px 12px;border-radius:9px}
-
   .gdi-wrap,.gdi-nav-inner{max-width:none;padding:0 clamp(16px,2vw,36px)}
   .gdi-viewer{max-width:none;margin-left:0;margin-right:0;padding:0}
   .gdi-breadcrumb-wrap{padding:22px 0 6px}
@@ -514,8 +406,9 @@ const theme_css = `
   .modal-content{border-radius:var(--gdi-radius);overflow:hidden}
   .modal-title{font-size:17px}
   .gdi-footer{font-size:14px}
-
-  /* toolbar extras */
+  .zx-credit{text-align:center;font-weight:600}
+  .zx-credit a{color:#71c55d!important;font-weight:600}
+  .zx-credit a span{color:var(--gdi-text)}
   .zx-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
   .zx-chip,.zx-view button{border:1px solid var(--gdi-border);background:var(--gdi-surface-2);color:var(--gdi-text);font:600 14px var(--gdi-font);cursor:pointer;min-height:38px}
   .zx-chip{padding:0 13px;border-radius:19px}
@@ -529,8 +422,6 @@ const theme_css = `
   .zx-view button:last-child{border-radius:0 11px 11px 0;border-left:0}
   .zx-hide{display:none!important}
   .zx-thumb{display:none}
-
-  /* grid view */
   [data-view="grid"] .gdi-panel>.gdi-list-header{display:none}
   [data-view="grid"] .gdi-panel>#list:not(:has(>.gdi-spinner-wrap:only-child)):not(:has(>.gdi-empty)){display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px}
   [data-view="grid"] .gdi-panel>#list>.gdi-row{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:10px;gap:4px;border:1px solid var(--zx-edge);border-radius:15px;background:var(--gdi-surface-2)}
@@ -545,8 +436,6 @@ const theme_css = `
   [data-view="grid"] #list>.gdi-row .gdi-row-acts{width:100%;justify-content:flex-start;margin-top:auto}
   [data-view="grid"] #list>.gdi-row .gdi-row-acts:empty{display:none}
   [data-view="grid"] #list>.gdi-row .gdi-row-check{position:absolute;top:18px;left:18px;z-index:1;margin:0}
-
-  /* home */
   .zx-hero{padding:36px 0 14px;max-width:720px}
   .zx-hero p{font-size:18px;font-weight:600;margin:0 0 14px}
   .zx-find{display:flex;background:var(--gdi-surface);border:1px solid var(--gdi-border);border-radius:16px;padding:6px;box-shadow:var(--zx-shadow)}
@@ -562,8 +451,6 @@ const theme_css = `
   .gdi-drive-card-name{font-size:17.5px;font-weight:700;line-height:1.3;flex:1}
   .zx-badge{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:4px 11px;border-radius:20px;background:var(--zx-ok-soft);color:var(--zx-ok)}
   .zx-badge.locked{background:var(--zx-lock-soft);color:var(--zx-lock)}
-
-  /* sign in and message pages */
   .gdi-auth-wrap{background:transparent}
   .gdi-login-card,.zx-message{border-radius:24px}
   .gdi-login-title{font-size:25px;font-weight:800}
@@ -576,7 +463,6 @@ const theme_css = `
   .zx-message>i{font-size:44px;color:var(--gdi-accent)}
   .zx-message h1{font-size:26px;font-weight:800;margin:12px 0 8px}
   .zx-message p{font-size:16px;color:var(--gdi-text-muted);word-break:break-word;margin:0 0 22px}
-
   @media (max-width:768px){.gdi-col-acts,.gdi-row-acts{width:86px}}
   @media (max-width:560px){
     .gdi-nav-inner{padding:0 10px;gap:6px}
@@ -599,17 +485,14 @@ const theme_css = `
   }
   @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;scroll-behavior:auto!important}.gdi-drive-card:hover{transform:none}}
   </style>`;
-
-// List/grid switch, file type chips, image previews, drive badges and the "/"
-// shortcut. Re-runs whenever the hosted frontend changes the page.
+const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintenance by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
 const ui_script = `<script>
   (function() {
     const root = document.documentElement;
-    const PREVIEW_LIMIT = 10 * 1024 * 1024; // previews load the original image
+    const PREVIEW_LIMIT = 10 * 1024 * 1024;
     const TYPES = [['folder', 'Folders'], ['image', 'Images'], ['video', 'Videos'], ['audio', 'Audio'], ['doc', 'Documents'], ['archive', 'Archives'], ['other', 'Other']];
     const DOCS = ['pdf', 'doc', 'md'];
     let active = 'all';
-
     function typeOf(row) {
       const icon = row.querySelector('.gdi-row-icon i');
       const m = icon && / gdi-icon-([a-z]+)/.exec(' ' + icon.className);
@@ -708,7 +591,6 @@ const ui_script = `<script>
       }
       previews();
     }
-    // "Select all" must not pick up files the type filter is hiding
     document.addEventListener('change', function(e) {
       if (e.target.id !== 'select-all-checkboxes') return;
       setTimeout(function() {
@@ -720,54 +602,53 @@ const ui_script = `<script>
       const box = document.querySelector('.zx-find input, .gdi-search-input');
       if (box) { e.preventDefault(); box.focus(); }
     });
-    new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
+    function footer() {
+      const f = document.querySelector('.gdi-footer');
+      if (!f || f.querySelector('.zx-credit')) return;
+      f.innerHTML = ${JSON.stringify(footer_html)}.replace('{Y}', new Date().getFullYear());
+    }
+    new MutationObserver(function() { enhance(); footer(); }).observe(document.documentElement, { childList: true, subtree: true });
     enhance();
+    footer();
   })();
   </script>`;
-
 function htmlSafeJSON(obj) {
   return JSON.stringify(obj).replace(/<\//g, '<\\/');
 }
-
-// The hosted frontend builds /N:/ links. Rewrite them to the clean /N/ form as
-// they are added to the page, and show drive names in breadcrumbs.
 const clean_urls_script = `<script>
   (function() {
+    const keys = window.drive_keys || [];
+    function toKey(n) { return keys[n] || n; }
     function clean() {
-      // The hosted nav links the logo to the current drive; it should go home
       document.querySelectorAll('.gdi-logo:not([href="/"])').forEach(function(a) { a.setAttribute('href', '/'); });
       document.querySelectorAll('a[href^="/"]').forEach(function(a) {
         const href = a.getAttribute('href');
-        const next = href.replace(/^\\/(\\d+):(?=\\/)/, '/$1');
+        const next = href.replace(/^\\/(\\d+):?(?=\\/|$)/, function(_, n) { return '/' + toKey(n); });
         if (next !== href) a.setAttribute('href', next);
       });
       document.querySelectorAll('form[action$=":search"]').forEach(function(f) {
-        f.setAttribute('action', f.getAttribute('action').replace(/:search$/, '/search'));
+        f.setAttribute('action', f.getAttribute('action').replace(/^\\/(\\d+):search$/, function(_, n) { return '/' + toKey(n) + '/search'; }));
       });
-      document.querySelectorAll('.gdi-bc a').forEach(function(a) {
-        const m = /^\\/(\\d+)\\/$/.exec(a.getAttribute('href'));
-        const name = m && window.drive_names[m[1]];
-        if (name && a.textContent === m[1]) { a.textContent = name; a.title = name; }
+      document.querySelectorAll('.gdi-bc a, .gdi-bc-cur').forEach(function(a) {
+        const i = keys.indexOf(a.textContent);
+        const name = i >= 0 && window.drive_names[i];
+        if (name) { a.textContent = name.length > 20 ? name.slice(0, 16) + '\u2026' : name; a.title = name; }
       });
     }
     new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
     if (typeof window.title === 'function') {
       const setTitle = window.title;
-      window.title = function(path) { return setTitle(path.replace(/^\\/(\\d+)(?=\\/)/, '/$1:')); };
+      window.title = function(path) {
+        return setTitle(path.replace(/^\\/([^\\/]+)(?=\\/)/, function(_, k) { const i = keys.indexOf(k); return '/' + (i >= 0 ? i : k) + ':'; }));
+      };
     }
     clean();
   })();
   </script>`;
-
-// player_config.player = 'movi': app.js renders an empty player box for an
-// unknown player, so wrap its file_video() and put movi-player in that box.
-// movi-player plays MKV / HEVC / AC-3 / embedded subtitles that <video> can't.
 const movi_script = `<script>
   (function() {
     if (typeof window.file_video !== 'function') return;
     const original = window.file_video;
-    // Start downloading the player as soon as a ?a=view page opens, in
-    // parallel with the file lookup, instead of after it
     let script = null;
     function fetchPlayer() {
       if (script || window.customElements.get('movi-player')) return;
@@ -787,15 +668,13 @@ const movi_script = `<script>
       if (!wrap || UI.disable_player) return;
       load(function() {
         const m = document.createElement('movi-player');
-        // No 'thumb': seek previews decode extra frames, which stutters HEVC in software
         ['controls', 'playsinline', 'fastseek', 'doubletap', 'resume'].forEach(function(a) { m.setAttribute(a, ''); });
-        m.setAttribute('buffersize', '64'); // MB read ahead, fewer stalls on slow links
+        m.setAttribute('buffersize', '64');
         m.setAttribute('objectfit', 'contain');
         m.setAttribute('theme', 'dark');
         m.setAttribute('title', name);
         m.setAttribute('resumekey', url);
         if (poster) m.setAttribute('poster', poster);
-        // No hardware decoder for this codec: switch to software decoding by itself
         m.addEventListener('errordisplay', function(e) {
           if (e.detail && e.detail.canTrySoftware && !m.hasAttribute('sw')) {
             m.setAttribute('sw', '');
@@ -805,7 +684,6 @@ const movi_script = `<script>
         m.src = url;
         wrap.innerHTML = '';
         wrap.appendChild(m);
-        // Hide chapters: one continuous seek bar
         if (m.shadowRoot) {
           const st = document.createElement('style');
           st.textContent = '.movi-progress-bar.movi-has-chapters{background:var(--movi-progress-bg)!important}' +
@@ -822,7 +700,6 @@ const movi_script = `<script>
   .gdi-player-wrap{max-width:none;border-radius:0}
   .gdi-player-wrap movi-player{display:block;width:100%;aspect-ratio:16/9;max-height:75vh;background:#000}
   </style>`;
-
 function html(current_drive_order = 0, model = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -839,6 +716,7 @@ function html(current_drive_order = 0, model = {}) {
   ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
   window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
+  window.drive_keys = JSON.parse('${htmlSafeJSON(root_keys)}');
   window.MODEL = JSON.parse('${htmlSafeJSON(model)}');
   window.current_drive_order = ${current_drive_order};
   window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
@@ -861,7 +739,6 @@ function html(current_drive_order = 0, model = {}) {
   </script>
   </html>`;
 }
-
 const homepage = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -877,6 +754,7 @@ const homepage = `<!DOCTYPE html>
   ${theme_css}${uiConfig.display_time ? '' : '<style>.gdi-col-date,.gdi-row-date{display:none}</style>'}
   <script>
     window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
+  window.drive_keys = JSON.parse('${htmlSafeJSON(root_keys)}');
     window.drive_locked = ${JSON.stringify(authConfig.roots.map(it => !!it.auth))};
     window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
   </script>
@@ -896,7 +774,6 @@ const homepage = `<!DOCTYPE html>
       </div>
     </div>
   </nav>
-
   <div id="content">
     <div class="gdi-wrap">
       <header class="zx-hero">
@@ -913,12 +790,9 @@ const homepage = `<!DOCTYPE html>
       <div id="count" style="display:none;"></div>
     </div>
   </div>
-
   <footer class="gdi-footer"${uiConfig.hide_footer ? ' style="display:none;"' : ''}>
-    ${uiConfig.credit ? `<span>Redesigned by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a></span> &middot; ` : ''}
-    <span>&copy; ${uiConfig.copyright_year} <a href="${uiConfig.company_link}" target="_blank">${uiConfig.company_name}</a></span>
+    ${footer_html.replace('{Y}', new Date().getFullYear())}
   </footer>
-
   <script src="${homepage_js_file}"></script>
   ${clean_urls_script}
   ${ui_script}
@@ -932,12 +806,10 @@ const homepage = `<!DOCTYPE html>
       const icon = document.getElementById('theme-icon');
       if (icon) icon.className = next === 'dark' ? 'bi bi-moon-stars' : 'bi bi-sun';
     }
-    // Apply icon on load
     (function(){ const t=localStorage.getItem('gdi-theme')||'light'; const i=document.getElementById('theme-icon'); if(i) i.className = t==='dark'?'bi bi-moon-stars':'bi bi-sun'; })();
   </script>
 </body>
 </html>`;
-
 const login_html = `<!DOCTYPE html>
 <html><head>
   <meta charset="UTF-8">
@@ -1043,8 +915,6 @@ const login_html = `<!DOCTYPE html>
     }
   </script>
 </body></html>`;
-
-
 function messagePage(icon, title, body) {
   return `<!DOCTYPE html>
 <html lang="en"><head>
@@ -1066,17 +936,12 @@ function messagePage(icon, title, body) {
   </main></div>
 </body></html>`;
 }
-
 const not_found = messagePage('bi-search', 'Page not found', `<p>Nothing exists at this address. The file may have been moved or renamed.</p>
     <a class="gdi-btn gdi-btn-primary" href="/">See all drives</a>`);
-
 const asn_blocked = messagePage('bi-shield-lock', 'Access denied', '<p>This site is not available from your network or region.</p>');
-
 const directlink = messagePage('bi-link-45deg', 'Direct links are off', `<p>Continue to open this file from the site.</p>
     <a class="gdi-btn gdi-btn-primary" id="goto-link" href="/">Continue</a>
     <script>document.getElementById('goto-link').href = window.location.href;</script>`);
-
-// `root` is the index of the protected root being opened, if any.
 function login(root = null, status = 200) {
   return new Response(login_html.replace('__LOGIN_ROOT__', root === null ? '' : String(root)), {
     status,
@@ -1086,19 +951,6 @@ function login(root = null, status = 200) {
     }
   });
 }
-
-
-// ===== src/drive.js =====
-/* ============================================================
-   DRIVE
-   ------------------------------------------------------------
-   Google Drive API client: OAuth token handling, the googleDrive
-   class (list/search/path resolution), and file downloads.
-   Fully replaced by every upstream update — you never edit this
-   file by hand.
-   ============================================================ */
-
-
 
 async function getAccessToken() {
   if (authConfig.expires == undefined || authConfig.expires < Date.now()) {
@@ -1110,7 +962,6 @@ async function getAccessToken() {
   }
   return authConfig.accessToken;
 }
-
 async function fetchAccessToken() {
   const url = "https://www.googleapis.com/oauth2/v4/token";
   const headers = {
@@ -1131,13 +982,11 @@ async function fetchAccessToken() {
       grant_type: "refresh_token",
     };
   }
-
   const requestOption = {
     'method': 'POST',
     'headers': headers,
     'body': enQuery(post_data)
   };
-
   let response;
   for (let i = 0; i < 3; i++) {
     response = await fetch(url, requestOption);
@@ -1166,19 +1015,6 @@ async function generateLink(file_id, user_ip) {
   }
   return url;
 }
-
-/*async function findItemById(gd, id) {
-  console.log(id)
-  const is_user_drive = this.root_type === DriveFixedTerms.gd_root_type.user_drive;
-  let url = `https://www.googleapis.com/drive/v3/files/${id}?fields=${DriveFixedTerms.default_file_fields}${is_user_drive ? '' : '&supportsAllDrives=true'}`;
-  let requestOption = await gd.requestOptions();
-  let res = await fetch(url, requestOption);
-  return await res.json();
-}*/
-
-// Each unlocked root has its own cookie, so one user can have a different
-// password per root. The password is re-checked on every request, which means
-// changing it in the config locks out existing logins.
 async function hasRootAccess(request, order) {
   const auth = authConfig.roots[order].auth;
   if (!auth) return false;
@@ -1191,22 +1027,18 @@ async function hasRootAccess(request, order) {
     return false;
   }
 }
-
-// start of class googleDrive
 class googleDrive {
   constructor(authConfig, order) {
     this.order = order;
     this.root = authConfig.roots[order];
-    // Only an explicit false opens direct links of a root with auth
     this.root.protect_file_link = this.root.protect_file_link !== false;
-    this.url_path_prefix = `/${order}`;
+    this.url_path_prefix = `/${root_keys[order]}`;
     this.authConfig = authConfig;
     this.paths = [];
     this.files = [];
     this.passwords = [];
     this.paths["/"] = this.root['id'];
   }
-  // null when the visitor may open this root, otherwise the response to send.
   async accessDenied(request) {
     if (!this.root.auth || await hasRootAccess(request, this.order)) return null;
     if (request.method === 'POST') {
@@ -1225,7 +1057,6 @@ class googleDrive {
       authConfig.user_drive_real_root_id = root_obj.id;
     }
   }
-
   async initRootType() {
     const root_id = this.root['id'];
     const types = DriveFixedTerms.gd_root_type;
@@ -1238,22 +1069,18 @@ class googleDrive {
       this.root_type = types.user_drive;
       return;
     }
-    // fallback: auto-detect (legacy configs without explicit type)
     if (root_id === 'root' || root_id === authConfig.user_drive_real_root_id) {
       this.root_type = types.user_drive;
     } else {
       this.root_type = types.share_drive;
     }
   }
-
-
   async get_single_file(path) {
     if (typeof this.files[path] == 'undefined') {
       this.files[path] = await this.get_single_file_api(path);
     }
     return this.files[path];
   }
-
   async get_single_file_api(path) {
     const arr = path.split('/');
     let name = arr.pop();
@@ -1281,16 +1108,12 @@ class googleDrive {
     }
     if (!response.ok) return undefined;
     const obj = await response.json();
-    // console.log(obj);
     return obj.files && obj.files[0];
   }
-
   async request_list_of_files(path, page_token = null, page_index = 0) {
     if (this.path_children_cache == undefined) {
-      // { <path> :[ {nextPageToken:'',data:{}}, {nextPageToken:'',data:{}} ...], ...}
       this.path_children_cache = {};
     }
-
     if (this.path_children_cache[path] &&
       this.path_children_cache[path][page_index] &&
       this.path_children_cache[path][page_index].data
@@ -1302,7 +1125,6 @@ class googleDrive {
         data: child_obj.data
       };
     }
-
     const id = await this.findPathId(path);
     const result = await this._list_gdrive_files(id, page_token, page_index);
     const data = result.data;
@@ -1315,13 +1137,9 @@ class googleDrive {
         data: data
       };
     }
-
     return result;
   }
-
-  // listing files usign google drive api
   async _list_gdrive_files(parent, page_token = null, page_index = 0) {
-
     if (parent == undefined || parent == null) {
       return { nextPageToken: null, curPageIndex: page_index, data: { files: [] } };
     }
@@ -1334,7 +1152,6 @@ class googleDrive {
     params.orderBy = 'folder, name, modifiedTime desc';
     params.fields = "nextPageToken, files(id, name, mimeType, size, modifiedTime, driveId, kind, fileExtension)";
     params.pageSize = this.authConfig.files_list_page_size;
-
     if (page_token) {
       params.pageToken = page_token;
     }
@@ -1351,19 +1168,16 @@ class googleDrive {
     }
     obj = await response.json();
     if (!obj.files) obj.files = [];
-
     return {
       nextPageToken: obj.nextPageToken || null,
       curPageIndex: page_index,
       data: obj
     };
   }
-
   async password(path) {
     if (this.passwords[path] !== undefined) {
       return this.passwords[path];
     }
-
     const file = await this.get_single_file(path + '.password');
     if (file == undefined) {
       this.passwords[path] = null;
@@ -1373,10 +1187,8 @@ class googleDrive {
       const response = await this.fetch200(url, requestOption);
       this.passwords[path] = await response.text();
     }
-
     return this.passwords[path];
   }
-
   async searchFilesinDrive(origin_keyword, page_token = null, page_index = 0) {
     const types = DriveFixedTerms.gd_root_type;
     const is_user_drive = this.root_type === types.user_drive;
@@ -1386,7 +1198,6 @@ class googleDrive {
       curPageIndex: page_index,
       data: null
     };
-
     if (!is_user_drive && !is_share_drive) {
       return empty_result;
     }
@@ -1423,7 +1234,6 @@ class googleDrive {
     params.fields = "nextPageToken, files(id, driveId, name, mimeType, size , modifiedTime)";
     params.pageSize = this.authConfig.search_result_list_page_size;
     params.orderBy = 'folder, name, modifiedTime desc';
-
     let url = 'https://www.googleapis.com/drive/v3/files';
     url += '?' + enQuery(params);
     const requestOption = await this.requestOptions();
@@ -1439,14 +1249,12 @@ class googleDrive {
       return { nextPageToken: null, curPageIndex: page_index, data: { files: [] } };
     }
     const res_obj = await response.json();
-
     return {
       nextPageToken: res_obj.nextPageToken || null,
       curPageIndex: page_index,
       data: res_obj
     };
   }
-
   async findItemById(id) {
     const url = `https://www.googleapis.com/drive/v3/files/${id}?fields=${DriveFixedTerms.default_file_fields}&supportsAllDrives=true`;
     const requestOption = await this.requestOptions();
@@ -1454,20 +1262,16 @@ class googleDrive {
     if (!res.ok) return null;
     return await res.json();
   }
-
   async findPathId(path) {
     let c_path = '/';
     let c_id = this.paths[c_path];
-
     const arr = path.replace(/^\/+|\/+$/g, '').split('/');
     for (const name of arr) {
       c_path += name + '/';
-
       if (typeof this.paths[c_path] == 'undefined') {
         const id = await this._findDirId(c_id, name);
         this.paths[c_path] = id;
       }
-
       c_id = this.paths[c_path];
       if (c_id == undefined || c_id == null) {
         break;
@@ -1476,13 +1280,11 @@ class googleDrive {
     console.log('findPathId: ', path, c_id);
     return this.paths[path];
   }
-
   async _findDirId(parent, name) {
     name = decodeURIComponent(name).replace(/\'/g, "\\'");
     if (parent == undefined) {
       return null;
     }
-
     let url = 'https://www.googleapis.com/drive/v3/files';
     const params = {
       'includeItemsFromAllDrives': true,
@@ -1507,58 +1309,6 @@ class googleDrive {
     }
     return obj.files[0].id;
   }
-
-  /*async getAccessToken() {
-    console.log("accessToken");
-    if (this.authConfig.expires == undefined || this.authConfig.expires < Date.now()) {
-      const obj = await fetchAccessToken();
-      if (obj.access_token != undefined) {
-        this.authConfig.accessToken = obj.access_token;
-        this.authConfig.expires = Date.now() + 3500 * 1000;
-      }
-    }
-    return this.authConfig.accessToken;
-  }*/
-
-  /*async fetchAccessToken() {
-    console.log("fetchAccessToken");
-    const url = "https://www.googleapis.com/oauth2/v4/token";
-    const headers = {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    };
-    var post_data;
-    if (this.authConfig.service_account && typeof this.authConfig.service_account_json != "undefined") {
-      const jwttoken = await JSONWebToken.generateGCPToken(this.authConfig.service_account_json);
-      post_data = {
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: jwttoken,
-      };
-    } else {
-      post_data = {
-        client_id: this.authConfig.client_id,
-        client_secret: this.authConfig.client_secret,
-        refresh_token: this.authConfig.refresh_token,
-        grant_type: "refresh_token",
-      };
-    }
-
-    let requestOption = {
-      'method': 'POST',
-      'headers': headers,
-      'body': enQuery(post_data)
-    };
-
-    let response;
-    for (let i = 0; i < 3; i++) {
-      response = await fetch(url, requestOption);
-      if (response.ok) {
-        break;
-      }
-      await sleep(800 * (i + 1));
-    }
-    return await response.json();
-  }*/
-
   async fetch200(url, requestOption) {
     let response;
     for (let i = 0; i < 3; i++) {
@@ -1570,7 +1320,6 @@ class googleDrive {
     }
     return response;
   }
-
   async requestOptions(headers = {}, method = 'GET') {
     const Token = await this._getAccessToken();
     headers['authorization'] = 'Bearer ' + Token;
@@ -1579,14 +1328,11 @@ class googleDrive {
       'headers': headers
     };
   }
-
-  // Returns an access token: per-drive creds if configured, else global
   async _getAccessToken() {
     const c = this.root.client_id && this.root.client_secret && this.root.refresh_token
       ? this.root
       : (this.root.service_account && this.root.service_account_json ? this.root : null);
     if (!c) return getAccessToken();
-    // Per-drive token cache stored on the instance
     if (this._token_expiry && this._token_expiry > Date.now()) return this._access_token;
     const url = 'https://www.googleapis.com/oauth2/v4/token';
     const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
@@ -1614,33 +1360,14 @@ class googleDrive {
     this._token_expiry = Date.now() + 3500 * 1000;
     return this._access_token;
   }
-
-
-  /*sleep(ms) {
-    return new Promise(function(resolve, reject) {
-      let i = 0;
-      setTimeout(function() {
-        console.log('sleep' + ms);
-        i++;
-        if (i >= 2) reject(new Error('i>=2'));
-        else resolve(i);
-      }, ms);
-    })
-  }*/
 }
-// end of class googleDrive
 const drive = new googleDrive(authConfig, 0);
-
-// Walk up the parents of a Drive ID to the nearest configured root.
-// Returns { order, path }, or null when it is outside every root or can't be
-// resolved. Callers must treat null as "no access".
 async function locateId(id) {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
   const rootIndex = item_id => {
     const i = drive_list.indexOf(item_id);
     return i < 0 && item_id === authConfig.user_drive_real_root_id ? drive_list.indexOf('root') : i;
   };
-  // Roots without their own credentials all see the same files: try those once.
   const hasOwnCreds = gd => gd.root.client_id || gd.root.service_account;
   const clients = gds.filter((gd, i) => hasOwnCreds(gd) || gds.findIndex(g => !hasOwnCreds(g)) === i);
   for (const gd of clients) {
@@ -1658,10 +1385,7 @@ async function locateId(id) {
   }
   return null;
 }
-
 async function download(id, range = '', inline, exportFmt = null) {
-  // Short-circuit: if this is the primary domain and downloads go through a secondary domain,
-  // serve the "downloads disabled" page immediately — no Google API call needed.
   if (uiConfig.second_domain_for_dl === true) {
     let res = await fetch(cdn_base + '/assets/disable_download.html');
     return new Response(await res.text(), {
@@ -1679,7 +1403,6 @@ async function download(id, range = '', inline, exportFmt = null) {
       }
     });
   }
-  // Handle Google Workspace files via the export API
   const exportEntry = GDOC_EXPORT_FORMATS[file.mimeType];
   if (exportEntry) {
     const targetFmt = exportFmt
@@ -1740,19 +1463,7 @@ async function download(id, range = '', inline, exportFmt = null) {
     });
   }
 }
-// ===== src/router.js =====
-/* ============================================================
-   ROUTER
-   ------------------------------------------------------------
-   Main request dispatcher and the JSON API handlers it calls
-   into. Fully replaced by every upstream update — you never
-   edit this file by hand.
-   ============================================================ */
 
-
-
-
-// start handlerequest
 async function handleRequest(request, event) {
   const region = request.headers.get('cf-ipcountry');
   const asn_servers = request.cf?.asn;
@@ -1780,7 +1491,6 @@ async function handleRequest(request, event) {
     });
   }
   if (path == '/app.js') {
-    // Debug endpoint — only available outside production to avoid login bypass
     if (environment === 'production') {
       return new Response('Not found.', { status: 404 });
     }
@@ -1812,27 +1522,21 @@ async function handleRequest(request, event) {
     response.headers.set("Refresh", `0; url=${authConfig.require_login_for_site ? '/login' : '/'}`);
     return response;
   }
-  // /findpath is handled after gds init below
   if (authConfig.enable_login) {
     const login_database = authConfig.login_database.toLowerCase();
-    // Serve the login page directly for GET /login to avoid redirect loops
     if (request.method === 'GET' && path === '/login') {
       return login();
     }
-    //console.log("Login Enabled")
     const needs_site_login = path == '/download.aspx' ? authConfig.disable_anonymous_download : authConfig.require_login_for_site;
     if (path == '/download.aspx' && !needs_site_login) {
       console.log("Anonymous Download");
     } else if (path == '/google_callback') {
-      // Extract the authorization code from the query parameters
       const code = url.searchParams.get('code');
       if (!code) {
         return new Response('Missing authorization code.', {
           status: 400
         });
       }
-
-      // Use the authorization code to obtain access token and ID token		
       const response = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: {
@@ -1846,7 +1550,6 @@ async function handleRequest(request, event) {
           grant_type: 'authorization_code',
         }),
       });
-
       const data = await response.json();
       if (response.ok) {
         const idToken = data.id_token;
@@ -1854,24 +1557,19 @@ async function handleRequest(request, event) {
         const username = decodedIdToken.email;
         let kv_key;
         let user_found = false;
-        // Check if user email exist in the list
         if (login_database == 'kv') {
           kv_key = await ENV.get(username);
           user_found = kv_key !== null;
         } else if (login_database == 'd1') {
-          // Requires D1 binding named DB in wrangler.toml (Workers Paid plan)
           const row = await DB.prepare('SELECT username FROM users WHERE username = ?').bind(username).first();
           user_found = row !== null;
         } else if (login_database == 'hyperdrive') {
-          // Hyperdrive requires ES Module format worker (export default { fetch }).
-          // This service-worker format does not support it. See README for migration guide.
           return new Response('', {
             status: 302,
             headers: { 'Location': '/login?error=Hyperdrive+login_database+not+supported+in+service-worker+format.+See+README.' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
-        } else { // local database
+        } else {
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username) {
               user_found = true;
@@ -1886,9 +1584,8 @@ async function handleRequest(request, event) {
           response.headers.set('Refresh', '0; url=/login?error=Account+not+authorised');
           return response;
         }
-        const current_time = Date.now(); // this results in a timestamp of the number of milliseconds since epoch.
+        const current_time = Date.now();
         const session_time = current_time + 86400000 * authConfig.login_days;
-        // kv_key is only defined when using KV database; use empty string for local/other DB modes
         const encryptedSession = `${await encryptString(username)}|${await encryptString(kv_key || '')}|${await encryptString(session_time.toString())}`;
         if (authConfig.single_session) {
           await ENV.put(username + '_session', encryptedSession);
@@ -1918,21 +1615,16 @@ async function handleRequest(request, event) {
       const rootField = formdata.get('root');
       let user_found = false;
       let redirectTo = '/';
-
-      // Roots this username/password pair unlocks
       const unlocked = authConfig.roots
         .map((r, i) => (r.auth && Object.hasOwn(r.auth, username) && r.auth[username] === password ? i : -1))
         .filter(i => i >= 0);
       if (rootField) {
-        // Login page of one protected root: the pair must be valid for that root
         user_found = unlocked.includes(Number(rootField));
-        redirectTo = `/${Number(rootField)}/`;
+        redirectTo = `/${root_keys[Number(rootField)] || ''}/`.replace('//', '/');
       } else if (unlocked.length) {
         user_found = true;
-        if (unlocked.length === 1) redirectTo = `/${unlocked[0]}/`;
+        if (unlocked.length === 1) redirectTo = `/${root_keys[unlocked[0]]}/`;
       }
-
-      // Fallback to global login/database if per-root auth not used or failed
       if (!user_found && !rootField) {
         if (login_database == 'kv') {
           const kv_key = await ENV.get(username);
@@ -1947,8 +1639,7 @@ async function handleRequest(request, event) {
             status: 501, headers: { 'Content-Type': 'application/json; charset=utf-8' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
-        } else { // local database
+        } else {
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username && authConfig.users_list[i].password == password) {
               user_found = true;
@@ -1957,7 +1648,6 @@ async function handleRequest(request, event) {
           }
         }
       }
-
       if (!user_found) {
         return new Response(JSON.stringify({ ok: false, message: 'Invalid username or password.' }), {
           status: 200,
@@ -1982,7 +1672,6 @@ async function handleRequest(request, event) {
       }
       return response;
     } else if (needs_site_login) {
-      // Validate session for all other requests (GET, POST API calls, etc.)
       const cookie = request.headers.get('cookie');
       if (cookie && cookie.includes('session=')) {
         const sessionMatch = cookie.match(/(?:^|;\s*)session=([^;]*)/);
@@ -2053,19 +1742,15 @@ async function handleRequest(request, event) {
           const kv_key = await ENV.get(username);
           user_found = kv_key !== null && kv_key !== undefined;
         } else if (login_database == 'd1') {
-          // Requires D1 binding named DB in wrangler.toml (Workers Paid plan)
           const row = await DB.prepare('SELECT username FROM users WHERE username = ?').bind(username).first();
           user_found = row !== null;
         } else if (login_database == 'hyperdrive') {
-          // Hyperdrive requires ES Module format worker (export default { fetch }).
-          // This service-worker format does not support it. See README for migration guide.
           return new Response('', {
             status: 302,
             headers: { 'Location': '/login?error=Hyperdrive+login_database+not+supported+in+service-worker+format.+See+README.' }
           });
         } else if (login_database == 'mongodb') {
-          // to be implemented later
-        } else { // local database
+        } else {
           for (let i = 0; i < authConfig.users_list.length; i++) {
             if (authConfig.users_list[i].username == username) {
               user_found = true;
@@ -2091,7 +1776,6 @@ async function handleRequest(request, event) {
       }
     }
   }
-
   if (gds.length === 0) {
     for (let i = 0; i < authConfig.roots.length; i++) {
       const gd = new googleDrive(authConfig, i);
@@ -2106,18 +1790,15 @@ async function handleRequest(request, event) {
       await task;
     }
   }
-
   let gd;
-
   function redirectToIndexPage() {
     return new Response('', {
       status: 302,
       headers: {
-        'Location': `${url.origin}/0/`
+        'Location': `${url.origin}/`
       }
     });
   }
-
   if (region && blocked_region.includes(region.toUpperCase())) {
     return new Response(asn_blocked, {
       status: 403,
@@ -2133,7 +1814,6 @@ async function handleRequest(request, event) {
       status: 403
     });
   } else if (path == '/' && url.searchParams.has('driveid')) {
-    // Cross-drive ID lookup: /?driveid=GOOGLE_DRIVE_ID[&view=true]
     const raw_id = url.searchParams.get('driveid');
     if (raw_id) {
       return redirectToId(request, url, raw_id);
@@ -2203,16 +1883,12 @@ async function handleRequest(request, event) {
       });
     }
   }
-
   if (path == '/copy' && request.method === 'POST') {
-    // Copy a file to the user's own Google Drive folder.
-    // Writes with the owner's credentials, so never open to anonymous visitors.
     if (!await isLoggedIn(request)) {
       return new Response(JSON.stringify({ error: { message: 'Login required' } }), {
         status: 401, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
       });
     }
-    // Requires: service account added to source folder, or shared file access
     const formText = await request.text();
     const formdata = new URLSearchParams(formText);
     const encrypted_id = formdata.get('id');
@@ -2243,7 +1919,6 @@ async function handleRequest(request, event) {
       headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Access-Control-Allow-Origin': authConfig.cors_domain }
     });
   }
-
   if (authConfig['direct_link_protection']) {
     if (referer == null) {
       return new Response(directlink, {
@@ -2263,24 +1938,18 @@ async function handleRequest(request, event) {
       });
     }
   }
-
-
   const seg = path.split('/')[1] || '';
   const m = /^([A-Za-z0-9_-]+)(?::([a-zA-Z0-9]*))?$/.exec(seg);
   if (!m) return redirectToIndexPage();
-  const order = /^\d+$/.test(m[1]) ? Number(m[1]) : gds.findIndex(g => g.root.slug === m[1]);
-  if (!(order >= 0 && order < gds.length)) return redirectToIndexPage();
-  gd = gds[order];
-  // Pages and files live at /N/path (slugs redirect there). The colon form is
-  // only for the hosted frontend's API calls, /N:command.
+  const notFound = () => new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
   let command = m[2] || '';
   const rest = path.slice(seg.length + 1);
-  const is_api_call = command && m[1] === String(order) && (request.method === 'POST' || command !== 'search');
-  if (seg.includes(':') && !is_api_call) {
-    return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
-  }
-  if (!command && (seg !== String(order) || !rest)) {
-    return Response.redirect(url.origin + `/${order}${rest || '/'}` + url.search, request.method === 'POST' ? 307 : 302);
+  const order = command ? (/^\d+$/.test(m[1]) ? Number(m[1]) : root_keys.indexOf(m[1])) : root_keys.indexOf(m[1]);
+  if (!(order >= 0 && order < gds.length)) return notFound();
+  gd = gds[order];
+  if (seg.includes(':') && !(command && (request.method === 'POST' || command !== 'search'))) return notFound();
+  if (!command && !rest) {
+    return Response.redirect(url.origin + `/${root_keys[order]}/` + url.search, request.method === 'POST' ? 307 : 302);
   }
   if (!command && rest === '/search' && request.method !== 'POST' && url.searchParams.has('q')) command = 'search';
   const rootAuthResponse = !command && isOpenDirectLink(request, url, gd) ? null : await gd.accessDenied(request);
@@ -2354,7 +2023,6 @@ async function handleRequest(request, event) {
     } else if (command === 'findpath' && request.method === 'GET') {
       return redirectToId(request, url, url.searchParams.get('id'));
     } else if (command === 'quota' && request.method === 'GET') {
-      // Includes the owner's name and email
       if (!await isLoggedIn(request)) {
         return new Response(JSON.stringify({ error: 'Login required' }), {
           status: 401, headers: { 'Content-Type': 'application/json;charset=UTF-8' }
@@ -2374,14 +2042,9 @@ async function handleRequest(request, event) {
       });
     }
   }
-
-
-
-  //path = path.replace(gd.url_path_prefix, '') || '/';
   if (request.method == 'POST') {
     return apiRequest(request, gd, user_ip);
   }
-
   const action = url.searchParams.get('a');
   if (path.slice(-1) == '/' || action != null) {
     return new Response(html(gd.order, {
@@ -2393,11 +2056,6 @@ async function handleRequest(request, event) {
       }
     });
   } else {
-    /*if (path.split('/').pop().toLowerCase() == ".password") {
-      return  new Response("", {
-        status: 404
-      });
-    }*/
     console.log(path);
     const file = await gd.get_single_file(path.replace(gd.url_path_prefix, ''));
     console.log(file);
@@ -2407,13 +2065,8 @@ async function handleRequest(request, event) {
       return new Response(not_found, { status: 404, headers: { 'content-type': 'text/html;charset=UTF-8' } });
     }
     return download(file.id, range, inline);
-
   }
-
-
-
 }
-
 async function apiRequest(request, gd, user_ip) {
   const url = new URL(request.url);
   let path = url.pathname;
@@ -2425,7 +2078,6 @@ async function apiRequest(request, gd, user_ip) {
       'Access-Control-Allow-Origin': '*'
     }
   };
-
   if (path.slice(-1) == '/') {
     const requestData = await request.json();
     const list_result = await gd.request_list_of_files(
@@ -2433,16 +2085,13 @@ async function apiRequest(request, gd, user_ip) {
       requestData.page_token || null,
       Number(requestData.page_index) || 0
     );
-
     if (authConfig['enable_password_file_verify']) {
       const password = await gd.password(path);
-      // console.log("dir password", password);
       if (password && password.replace("\n", "") !== requestData.password) {
         const html = `Y29kZWlzcHJvdGVjdGVk=0Xfi4icvJnclBCZy92dzNXYwJCI6ISZnF2czVWbiwSMwQDI6ISZk92YisHI6IicvJnclJyeYmFzZTY0aXNleGNsdWRlZA==`;
         return new Response(html, option);
       }
     }
-
     const files = await Promise.all(list_result.data.files.map(async (file) => {
       const {
         driveId,
@@ -2450,16 +2099,12 @@ async function apiRequest(request, gd, user_ip) {
         mimeType,
         ...fileWithoutId
       } = file;
-
       const encryptedId = await encryptString(id);
       const encryptedDriveId = await encryptString(driveId);
-
-      // Clean direct link: /N/folder/file.ext (served by the path handler)
       let link = null;
       if (mimeType !== 'application/vnd.google-apps.folder') {
         link = url.pathname + encodeURIComponent(fileWithoutId.name);
       }
-
       return {
         ...fileWithoutId,
         id: encryptedId,
@@ -2468,8 +2113,6 @@ async function apiRequest(request, gd, user_ip) {
         link: link,
       };
     }));
-
-
     const encryptedFiles = { ...list_result, data: { ...list_result.data, files } };
 	const data = JSON.stringify(encryptedFiles);
     return new Response(data, {
@@ -2477,7 +2120,6 @@ async function apiRequest(request, gd, user_ip) {
 		headers: {
 			'Access-Control-Allow-Origin': '*',
 			'Content-Type': 'application/json;charset=UTF-8'
-
 		}
 	});
   } else {
@@ -2493,7 +2135,6 @@ async function apiRequest(request, gd, user_ip) {
       id,
       ...fileWithoutId
     } = file_json;
-
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
     const link = url.pathname;
@@ -2503,22 +2144,17 @@ async function apiRequest(request, gd, user_ip) {
       driveId: encryptedDriveId,
       link: link,
     };
-
     const encryptedFiles = encryptedFile;
-
 	const data = JSON.stringify(encryptedFiles);
     return new Response(data, {
 		status: 200,
 		headers: {
 			'Access-Control-Allow-Origin': '*',
 			'Content-Type': 'application/json;charset=UTF-8'
-
 		}
 	});
   }
 }
-
-// deal with search
 async function handleSearch(request, gd, user_ip = '') {
   const option = {
     status: 200,
@@ -2542,7 +2178,6 @@ async function handleSearch(request, gd, user_ip = '') {
   if (!searchResult.data || !searchResult.data.files) {
     return new Response(JSON.stringify({ nextPageToken: null, curPageIndex: 0, data: { files: [] } }), option);
   }
-  // Search can match files outside this root: keep only those the user may open.
   const allowed = await Promise.all(searchResult.data.files.map(async (file) => {
     if (file.driveId && file.driveId === gd.root.id) return true;
     try {
@@ -2558,14 +2193,9 @@ async function handleSearch(request, gd, user_ip = '') {
       id,
       ...fileWithoutId
     } = file;
-
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
     const link = await generateLink(id, user_ip);
-    // rootIdx encoding:
-    //  >= 0  file's driveId matches authConfig.roots[rootIdx] — navigate to that root
-    //  -1    no driveId (My Drive file) — need parent-chain walk to find folder roots
-    //  -2    has driveId but it's NOT in roots — skip id2path, go straight to fallback
     const driveIdx = driveId ? drive_list.indexOf(driveId) : -1;
     const rootIdx = driveId ? (driveIdx >= 0 ? driveIdx : -2) : -1;
     return {
@@ -2578,7 +2208,6 @@ async function handleSearch(request, gd, user_ip = '') {
   }));
   return new Response(JSON.stringify(searchResult), option);
 }
-
 async function handleId2Path(request) {
   const option = {
     status: 200,
@@ -2593,7 +2222,7 @@ async function handleId2Path(request) {
     const id = await decryptString(data.id);
     const { found, denied } = await authorizeId(request, id);
     if (denied) return denied;
-    const jsonpath = JSON.stringify({ path: '/' + found.order + found.path });
+    const jsonpath = JSON.stringify({ path: '/' + root_keys[found.order] + found.path });
     console.log(jsonpath);
     return new Response(jsonpath, option);
   } catch (error) {
@@ -2609,9 +2238,6 @@ async function handleId2Path(request) {
     });
   }
 }
-
-// With protect_file_link: false, /N/folder/file.ext works without a password.
-// Folders, search, ?a=view pages and API calls stay behind the root's auth.
 function isOpenDirectLink(request, url, gd) {
   if (gd.root.protect_file_link || !['GET', 'HEAD'].includes(request.method)) return false;
   const path = url.pathname;
@@ -2622,16 +2248,10 @@ function isOpenDirectLink(request, url, gd) {
     return false;
   }
 }
-
-// True when the visitor has unlocked at least one protected root.
 async function isLoggedIn(request) {
   const checks = await Promise.all(authConfig.roots.map((_, i) => hasRootAccess(request, i)));
   return checks.includes(true);
 }
-
-// Every lookup by Drive ID must pass through here. An ID outside all roots is
-// "not found"; one inside a protected root needs that root's password.
-// `current` is a root the caller has already been authorized for.
 async function authorizeId(request, id, current = null) {
   const found = await locateId(id);
   if (!found) {
@@ -2645,7 +2265,6 @@ async function authorizeId(request, id, current = null) {
   const owner = gds[found.order];
   return { found, denied: owner === current ? null : await owner.accessDenied(request) };
 }
-
 async function redirectToId(request, url, id) {
   if (!id) {
     return new Response(JSON.stringify({ error: 'Missing id parameter' }), {
@@ -2656,20 +2275,8 @@ async function redirectToId(request, url, id) {
   const { found, denied } = await authorizeId(request, id);
   if (denied) return denied;
   const suffix = url.searchParams.get('view') === 'true' ? '?a=view' : '';
-  return Response.redirect(url.origin + '/' + found.order + found.path + suffix, 302);
+  return Response.redirect(url.origin + '/' + root_keys[found.order] + found.path + suffix, 302);
 }
-
-// ===== src/index.js =====
-/* ============================================================
-   ENTRY POINT
-   ------------------------------------------------------------
-   Kept in Service Worker syntax (addEventListener, not
-   export default) on purpose — that's what makes CLIENT_ID,
-   CLIENT_SECRET, REFRESH_TOKEN, CRYPTO_BASE_KEY, and
-   HMAC_BASE_KEY available as bare globals from Cloudflare
-   Secrets. Switching to `export default { fetch }` would break
-   that and require threading `env` through every file instead.
-   ============================================================ */
 
 addEventListener('fetch', event => {
   event.respondWith(handleRequest(event.request, event).catch(

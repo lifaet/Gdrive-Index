@@ -3,10 +3,8 @@
    ------------------------------------------------------------
    Google Drive API client: OAuth token handling, the googleDrive
    class (list/search/path resolution), and file downloads.
-   Fully replaced by every upstream update — you never edit this
-   file by hand.
    ============================================================ */
-import { authConfig, uiConfig, GDOC_EXPORT_FORMATS, cdn_base, gds, drive_list } from './config.js';
+import { authConfig, uiConfig, GDOC_EXPORT_FORMATS, cdn_base, gds, drive_list, root_keys } from './config.js';
 import { DriveFixedTerms, JSONWebToken, SearchFunction, enQuery, sleep, encryptString, decryptString, genIntegrity } from './utils.js';
 import { login, not_found } from './templates.js';
 
@@ -79,14 +77,6 @@ export async function generateLink(file_id, user_ip) {
   return url;
 }
 
-/*async function findItemById(gd, id) {
-  console.log(id)
-  const is_user_drive = this.root_type === DriveFixedTerms.gd_root_type.user_drive;
-  let url = `https://www.googleapis.com/drive/v3/files/${id}?fields=${DriveFixedTerms.default_file_fields}${is_user_drive ? '' : '&supportsAllDrives=true'}`;
-  let requestOption = await gd.requestOptions();
-  let res = await fetch(url, requestOption);
-  return await res.json();
-}*/
 
 // Each unlocked root has its own cookie, so one user can have a different
 // password per root. The password is re-checked on every request, which means
@@ -104,14 +94,13 @@ export async function hasRootAccess(request, order) {
   }
 }
 
-// start of class googleDrive
 export class googleDrive {
   constructor(authConfig, order) {
     this.order = order;
     this.root = authConfig.roots[order];
     // Only an explicit false opens direct links of a root with auth
     this.root.protect_file_link = this.root.protect_file_link !== false;
-    this.url_path_prefix = `/${order}`;
+    this.url_path_prefix = `/${root_keys[order]}`;
     this.authConfig = authConfig;
     this.paths = [];
     this.files = [];
@@ -193,7 +182,6 @@ export class googleDrive {
     }
     if (!response.ok) return undefined;
     const obj = await response.json();
-    // console.log(obj);
     return obj.files && obj.files[0];
   }
 
@@ -231,7 +219,7 @@ export class googleDrive {
     return result;
   }
 
-  // listing files usign google drive api
+  // List files with the Google Drive API
   async _list_gdrive_files(parent, page_token = null, page_index = 0) {
 
     if (parent == undefined || parent == null) {
@@ -420,56 +408,7 @@ export class googleDrive {
     return obj.files[0].id;
   }
 
-  /*async getAccessToken() {
-    console.log("accessToken");
-    if (this.authConfig.expires == undefined || this.authConfig.expires < Date.now()) {
-      const obj = await fetchAccessToken();
-      if (obj.access_token != undefined) {
-        this.authConfig.accessToken = obj.access_token;
-        this.authConfig.expires = Date.now() + 3500 * 1000;
-      }
-    }
-    return this.authConfig.accessToken;
-  }*/
 
-  /*async fetchAccessToken() {
-    console.log("fetchAccessToken");
-    const url = "https://www.googleapis.com/oauth2/v4/token";
-    const headers = {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    };
-    var post_data;
-    if (this.authConfig.service_account && typeof this.authConfig.service_account_json != "undefined") {
-      const jwttoken = await JSONWebToken.generateGCPToken(this.authConfig.service_account_json);
-      post_data = {
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: jwttoken,
-      };
-    } else {
-      post_data = {
-        client_id: this.authConfig.client_id,
-        client_secret: this.authConfig.client_secret,
-        refresh_token: this.authConfig.refresh_token,
-        grant_type: "refresh_token",
-      };
-    }
-
-    let requestOption = {
-      'method': 'POST',
-      'headers': headers,
-      'body': enQuery(post_data)
-    };
-
-    let response;
-    for (let i = 0; i < 3; i++) {
-      response = await fetch(url, requestOption);
-      if (response.ok) {
-        break;
-      }
-      await sleep(800 * (i + 1));
-    }
-    return await response.json();
-  }*/
 
   async fetch200(url, requestOption) {
     let response;
@@ -528,19 +467,7 @@ export class googleDrive {
   }
 
 
-  /*sleep(ms) {
-    return new Promise(function(resolve, reject) {
-      let i = 0;
-      setTimeout(function() {
-        console.log('sleep' + ms);
-        i++;
-        if (i >= 2) reject(new Error('i>=2'));
-        else resolve(i);
-      }, ms);
-    })
-  }*/
 }
-// end of class googleDrive
 export const drive = new googleDrive(authConfig, 0);
 
 // Walk up the parents of a Drive ID to the nearest configured root.
