@@ -485,7 +485,7 @@ const theme_css = `
   }
   @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;scroll-behavior:auto!important}.gdi-drive-card:hover{transform:none}}
   </style>`;
-const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintenance by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
+const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintained by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
 const ui_script = `<script>
   (function() {
     const root = document.documentElement;

@@ -199,7 +199,7 @@ const theme_css = `
 // List/grid switch, file type chips, image previews, drive badges and the "/"
 // shortcut. Re-runs whenever the hosted frontend changes the page.
 // Site footer: one line, used on every page. {Y} becomes the current year.
-const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintenance by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
+const footer_html = `<div class="zx-credit">&copy; {Y} ${authConfig.siteName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &middot; Maintained by <a href="https://lifaet.github.io/" target="_blank">Z<span>I</span>M</a></div>`;
 
 const ui_script = `<script>
   (function() {
