@@ -3,3 +3,4 @@ node_modules/
 .dev.vars
 repo/
 config.js
+src/config.js
